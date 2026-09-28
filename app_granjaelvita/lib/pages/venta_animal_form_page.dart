@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../models/venta_animal_model.dart';
+import '../services/estado_pago_venta_store.dart';
 import '../services/lote_service.dart';
 import '../services/ventas_service.dart';
 
@@ -23,6 +25,7 @@ class _VentaAnimalFormPageState extends State<VentaAnimalFormPage> {
   LoteDto? _loteSel;
   bool _guardando = false;
   bool _cargandoLotes = true;
+  String _estadoPago = EstadoPagoVenta.pagado;
 
   @override
   void initState() {
@@ -39,6 +42,7 @@ class _VentaAnimalFormPageState extends State<VentaAnimalFormPage> {
     _dateController.text = '$y-$m-$d';
     _quantityController.text = '';
     _unitPriceController.text = '';
+    _estadoPago = EstadoPagoVenta.pagado;
   }
 
   Future<void> _cargarLotes() async {
@@ -100,10 +104,24 @@ class _VentaAnimalFormPageState extends State<VentaAnimalFormPage> {
   }
 
   String _formatLoteLabel(LoteDto l) {
-    final base = l.codigo.isNotEmpty ? l.codigo : l.name;
-    final name = l.name;
     final qty = l.quantity;
-    return '$base - $name ($qty animales)';
+    final unidad = qty == 1 ? 'animal' : 'animales';
+    return '${_nombreLote(l)} ($qty $unidad)';
+  }
+
+  String _nombreLote(LoteDto l) {
+    final name = l.name.trim();
+    if (name.isNotEmpty && !RegExp(r'^\d+$').hasMatch(name)) return name;
+    final codigo = l.codigo.trim();
+    final fuente = name.isNotEmpty ? name : codigo;
+    if (fuente.isEmpty) return 'Lote';
+    if (fuente.toLowerCase().contains('lote')) return fuente;
+    final digits = RegExp(r'\d+').allMatches(fuente).map((m) => m.group(0)!).join();
+    if (digits.isEmpty) return fuente;
+    final last3 = digits.length > 3 ? digits.substring(digits.length - 3) : digits;
+    final n = int.tryParse(last3);
+    if (n == null) return fuente;
+    return 'Lote${n.toString().padLeft(3, '0')}';
   }
 
   int get _stockDisponible {
@@ -246,6 +264,13 @@ class _VentaAnimalFormPageState extends State<VentaAnimalFormPage> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: _buildPriceField(),
+            ),
+            const SizedBox(height: 20),
+
+            _buildSectionTitle('Cobro', Icons.payments_outlined),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: _buildEstadoPagoSelector(),
             ),
             const SizedBox(height: 24),
 
@@ -561,6 +586,81 @@ class _VentaAnimalFormPageState extends State<VentaAnimalFormPage> {
     );
   }
 
+  Widget _buildEstadoPagoSelector() {
+    return Row(
+      children: [
+        Expanded(
+          child: _opcionCobro(
+            titulo: 'Efectivo',
+            detalle: 'Ya te pagaron',
+            valor: EstadoPagoVenta.pagado,
+            color: const Color(0xFF059669),
+            icono: Icons.check_circle_outline,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _opcionCobro(
+            titulo: 'Por pagar',
+            detalle: 'Todavía no paga',
+            valor: EstadoPagoVenta.porCobrar,
+            color: const Color(0xFFD97706),
+            icono: Icons.schedule,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _opcionCobro({
+    required String titulo,
+    required String detalle,
+    required String valor,
+    required Color color,
+    required IconData icono,
+  }) {
+    final activo = _estadoPago == valor;
+    return GestureDetector(
+      onTap: () => setState(() => _estadoPago = valor),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        decoration: BoxDecoration(
+          color: activo ? color.withOpacity(0.12) : Colors.grey.shade50,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: activo ? color : Colors.grey.shade300,
+            width: activo ? 2 : 1.5,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(icono, color: activo ? color : Colors.grey.shade500, size: 22),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    titulo,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: activo ? color : const Color(0xFF374151),
+                    ),
+                  ),
+                  Text(
+                    detalle,
+                    style: const TextStyle(fontSize: 11, color: Color(0xFF6B7280)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildTotalSection() {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20),
@@ -759,6 +859,7 @@ class _VentaAnimalFormPageState extends State<VentaAnimalFormPage> {
   void _clearForm() {
     _quantityController.text = '';
     _unitPriceController.text = '';
+    _estadoPago = EstadoPagoVenta.pagado;
     _initDefaultValues();
     setState(() {});
   }
@@ -799,14 +900,15 @@ class _VentaAnimalFormPageState extends State<VentaAnimalFormPage> {
     // Calcular si el lote llegará a 0 después de la venta
     final stockRestante = _stockDisponible - cantidad.toInt();
     final loteLlegoACero = stockRestante <= 0;
-    final loteCodigo = lote.codigo;
+    final loteNombre = _nombreLote(lote);
+    final quedaPorCobrar = _estadoPago == EstadoPagoVenta.porCobrar;
 
     setState(() {
       _guardando = true;
     });
 
     try {
-      await VentasServiceMobile.crearVentaAnimal(
+      final creada = await VentasServiceMobile.crearVentaAnimal(
         fecha: fecha,
         loteId: lote.id,
         loteCodigo: lote.codigo,
@@ -814,12 +916,30 @@ class _VentaAnimalFormPageState extends State<VentaAnimalFormPage> {
         cantidad: cantidad,
         precioUnit: precio,
       );
+      await EstadoPagoVentaStore.guardar(
+        VentaAnimalModel(
+          id: creada.id,
+          fecha: creada.fecha.isNotEmpty ? creada.fecha : fecha,
+          loteId: (creada.loteId != null && creada.loteId!.isNotEmpty) ? creada.loteId : lote.id,
+          loteCodigo: (creada.loteCodigo != null && creada.loteCodigo!.isNotEmpty)
+              ? creada.loteCodigo
+              : lote.codigo,
+          animalId: creada.animalId,
+          animalName: creada.animalName ?? (lote.animalName.isNotEmpty ? lote.animalName : _animal),
+          cantidad: creada.cantidad != 0 ? creada.cantidad : cantidad,
+          precioUnit: creada.precioUnit != 0 ? creada.precioUnit : precio,
+          total: creada.total != 0 ? creada.total : cantidad * precio,
+          estadoPago: _estadoPago,
+        ),
+        _estadoPago,
+      );
 
       if (!mounted) return;
       
       _showSuccessDialog(
         loteLlegoACero: loteLlegoACero,
-        loteCodigo: loteCodigo,
+        loteNombre: loteNombre,
+        porCobrar: quedaPorCobrar,
       );
     } catch (e) {
       _showSnack('Error al guardar: $e', isError: true);
@@ -832,7 +952,11 @@ class _VentaAnimalFormPageState extends State<VentaAnimalFormPage> {
     }
   }
 
-  void _showSuccessDialog({bool loteLlegoACero = false, String? loteCodigo}) {
+  void _showSuccessDialog({
+    bool loteLlegoACero = false,
+    String? loteNombre,
+    bool porCobrar = false,
+  }) {
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -886,7 +1010,9 @@ class _VentaAnimalFormPageState extends State<VentaAnimalFormPage> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'El lote ${loteCodigo ?? ''} llegó a 0 animales y fue movido al histórico.',
+                        porCobrar
+                            ? '${loteNombre ?? 'El lote'} llegó a 0 animales y pasó al histórico. La venta queda por pagar y no suma en las estadísticas hasta que te paguen.'
+                            : '${loteNombre ?? 'El lote'} llegó a 0 animales y pasó al histórico.',
                         style: const TextStyle(
                           fontSize: 13,
                           color: Color(0xFF92400E),

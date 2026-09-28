@@ -10,6 +10,13 @@ class VentaAnimalModel {
   final double cantidad;
   final double precioUnit;
   final double total;
+  final String? clienteNombre;
+  /// PAGADO o POR_COBRAR. Si el servidor no lo envía, se asume pagado.
+  final String estadoPago;
+  final String? fechaPago;
+  final String? pagador;
+  /// True solo cuando alguien registró el cobro (quién y cuándo).
+  final bool pagoRegistrado;
 
   VentaAnimalModel({
     required this.id,
@@ -21,7 +28,39 @@ class VentaAnimalModel {
     required this.cantidad,
     required this.precioUnit,
     required this.total,
+    this.clienteNombre,
+    this.estadoPago = 'PAGADO',
+    this.fechaPago,
+    this.pagador,
+    this.pagoRegistrado = false,
   });
+
+  bool get porCobrar => estadoPago == 'POR_COBRAR';
+
+  VentaAnimalModel copyWith({
+    String? estadoPago,
+    String? fechaPago,
+    String? pagador,
+    bool? pagoRegistrado,
+    bool limpiarPago = false,
+  }) {
+    return VentaAnimalModel(
+      id: id,
+      fecha: fecha,
+      loteId: loteId,
+      loteCodigo: loteCodigo,
+      animalId: animalId,
+      animalName: animalName,
+      cantidad: cantidad,
+      precioUnit: precioUnit,
+      total: total,
+      clienteNombre: clienteNombre,
+      estadoPago: estadoPago ?? this.estadoPago,
+      fechaPago: limpiarPago ? null : (fechaPago ?? this.fechaPago),
+      pagador: limpiarPago ? null : (pagador ?? this.pagador),
+      pagoRegistrado: pagoRegistrado ?? this.pagoRegistrado,
+    );
+  }
 
   static String normalizeFecha(dynamic raw) {
     if (raw == null) return '';
@@ -58,6 +97,43 @@ class VentaAnimalModel {
     return '$y-$m-$day';
   }
 
+  static String? _clienteNombre(Map<String, dynamic> json) {
+    const claves = [
+      'clienteNombre',
+      'nombreCliente',
+      'comprador',
+      'nombreComprador',
+      'vendidoA',
+      'cliente',
+      'buyer',
+      'customerName',
+    ];
+    for (final clave in claves) {
+      final valor = json[clave];
+      if (valor is String && valor.trim().isNotEmpty) return valor.trim();
+      if (valor is Map) {
+        final nombre = valor['nombre'] ?? valor['name'] ?? valor['razonSocial'];
+        if (nombre != null && nombre.toString().trim().isNotEmpty) {
+          return nombre.toString().trim();
+        }
+      }
+    }
+    return null;
+  }
+
+  static String _estadoPago(Map<String, dynamic> json) {
+    if (json.containsKey('pagado') && json['pagado'] is bool) {
+      return json['pagado'] == true ? 'PAGADO' : 'POR_COBRAR';
+    }
+    final raw = json['estadoPago'] ?? json['estadoCobro'] ?? json['paymentStatus'];
+    if (raw == null) return 'PAGADO';
+    final texto = raw.toString().trim().toLowerCase();
+    if (texto.contains('cobrar') || texto.contains('pendiente') || texto.contains('efectiv')) {
+      return 'POR_COBRAR';
+    }
+    return 'PAGADO';
+  }
+
   static double _toDouble(dynamic value) {
     if (value == null) return 0.0;
     if (value is num) return value.toDouble();
@@ -92,6 +168,8 @@ class VentaAnimalModel {
       cantidad: cantidad,
       precioUnit: precioUnit,
       total: total,
+      clienteNombre: _clienteNombre(json),
+      estadoPago: _estadoPago(json),
     );
   }
 
@@ -106,6 +184,8 @@ class VentaAnimalModel {
       'cantidad': cantidad,
       'precioUnit': precioUnit,
       'total': total,
+      'clienteNombre': clienteNombre,
+      'estadoPago': estadoPago,
     };
   }
 
