@@ -12,6 +12,7 @@ import { ChanchosHistoricoComponent } from './chanchos-historico.component';
 import { ChanchosMortalidadComponent } from './chanchos-mortalidad.component';
 import { ChanchosMorbilidadComponent } from './chanchos-morbilidad.component';
 import { ChanchosGestacionComponent } from './chanchos-gestacion.component';
+import { ChanchosPesoComponent } from './chanchos-peso.component';
 
 const routes: Routes = [
   {
@@ -23,6 +24,7 @@ const routes: Routes = [
       { path: 'dashboard', component: ChanchosDashboardHomeComponent, canActivate: [AuthGuard] },
       { path: 'alimentacion', component: ChanchosAlimentacionComponent, canActivate: [AuthGuard] },
       { path: 'lotes', component: ChanchosLotesComponent, canActivate: [AuthGuard] },
+      { path: 'peso', component: ChanchosPesoComponent, canActivate: [AuthGuard] },
       { path: 'historico', component: ChanchosHistoricoComponent, canActivate: [AuthGuard] },
       { path: 'mortalidad', component: ChanchosMortalidadComponent, canActivate: [AuthGuard] },
       { path: 'morbilidad', component: ChanchosMorbilidadComponent, canActivate: [AuthGuard] },
@@ -42,6 +44,7 @@ const routes: Routes = [
     ChanchosDashboardHomeComponent,
     ChanchosAlimentacionComponent,
     ChanchosLotesComponent,
+    ChanchosPesoComponent,
     ChanchosHistoricoComponent,
     ChanchosMortalidadComponent,
     ChanchosMorbilidadComponent

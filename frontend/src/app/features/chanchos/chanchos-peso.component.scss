@@ -1,0 +1,73 @@
+.peso-page {
+  max-width: none;
+}
+
+.peso-unidad-kg {
+  font-weight: 600;
+  color: #1B1C1A;
+}
+
+.peso-unidad-lb {
+  font-weight: 500;
+  color: #1D4ED8;
+}
+
+.peso-unidad-ton {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+  color: #747686;
+}
+
+.peso-range {
+  appearance: none;
+  height: 8px;
+  border-radius: 9999px;
+  background: #E4E2DE;
+  cursor: pointer;
+}
+
+.peso-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #0037B0;
+  border: 2px solid #FFFFFF;
+  cursor: pointer;
+}
+
+.peso-range-lc::-webkit-slider-thumb {
+  background: #785A00;
+}
+
+.pig-body-group {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  transition: transform 120ms ease-out;
+}
+
+:host-context(.dark-mode) .peso-range {
+  background: #343533;
+}
+
+:host-context(.dark-mode) .peso-unidad-kg {
+  color: #E4E2DE;
+}
+
+:host-context(.dark-mode) .peso-unidad-lb {
+  color: #B7C4FF;
+}
+
+:host-context(.dark-mode) .peso-unidad-ton {
+  color: #8E90A0;
+}
+
+:host-context(.dark-mode) .chanchos-dash-home .pig-svg text {
+  fill: inherit;
+}
+
+:host-context(.dark-mode) .chanchos-dash-home .pig-svg line,
+:host-context(.dark-mode) .chanchos-dash-home .pig-svg path {
+  stroke: inherit;
+}

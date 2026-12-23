@@ -1,0 +1,561 @@
+<div class="chanchos-dash-home peso-page flex flex-col gap-gutter-lg w-full">
+  <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md">
+    <div class="flex items-center gap-gutter-md">
+      <div class="w-12 h-12 rounded bg-light-surface-variant text-light-primary flex items-center justify-center shrink-0">
+        <span class="material-symbols-outlined text-pp-title-lg" aria-hidden="true">monitor_weight</span>
+      </div>
+      <div>
+        <h1 class="font-headline text-pp-headline-lg text-light-on-surface">Peso de Animales</h1>
+        <p class="font-body text-pp-body-md text-light-on-surface-variant">
+          {{ paso === 'calculadora' ? 'Paso 2: mide con la cinta y guarda el peso de este chancho' : 'Paso 1: elige un arete para ver su ficha y su curva de crecimiento' }}
+        </p>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-gutter-sm">
+      <ng-container *ngIf="paso === 'calculadora'">
+        <div class="flex items-center gap-gutter-xs bg-light-surface-container p-gutter-xs rounded border border-light-outline-variant">
+          <button type="button" (click)="setFormula('both')" class="px-gutter-md py-gutter-xs rounded font-body text-pp-label-md" [ngClass]="formula === 'both' ? 'bg-light-primary text-light-on-primary' : 'text-light-on-surface-variant'">Fórmula 69.3 (PT² × L)</button>
+          <button type="button" (click)="setFormula('girth')" class="px-gutter-md py-gutter-xs rounded font-body text-pp-label-md" [ngClass]="formula === 'girth' ? 'bg-light-primary text-light-on-primary' : 'text-light-on-surface-variant'">Solo Perímetro</button>
+        </div>
+        <div class="flex items-center gap-gutter-xs bg-light-surface-container p-gutter-xs rounded border border-light-outline-variant">
+          <button type="button" (click)="setUnidad('metric')" class="px-gutter-md py-gutter-xs rounded font-mono text-pp-mono-sm" [ngClass]="unidad === 'metric' ? 'bg-light-on-surface text-light-surface' : 'text-light-on-surface-variant'">cm / kg</button>
+          <button type="button" (click)="setUnidad('imperial')" class="px-gutter-md py-gutter-xs rounded font-mono text-pp-mono-sm" [ngClass]="unidad === 'imperial' ? 'bg-light-on-surface text-light-surface' : 'text-light-on-surface-variant'">in / lb</button>
+        </div>
+      </ng-container>
+      <div class="flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-light-surface-container-low border border-light-outline-variant">
+        <span class="material-symbols-outlined text-pp-title-md text-light-primary" aria-hidden="true">tune</span>
+        <span class="font-mono text-pp-mono-sm text-light-on-surface">Factor activo: {{ factor | number:'1.1-1' }}</span>
+      </div>
+      <button type="button"
+              (click)="mostrarNuevo = !mostrarNuevo"
+              class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm min-h-10 rounded bg-light-primary text-light-on-primary font-body text-pp-label-lg">
+        <span class="material-symbols-outlined text-pp-title-md" aria-hidden="true">add_circle</span>
+        Nuevo cerdo
+      </button>
+    </div>
+  </section>
+
+  <div *ngIf="error" class="rounded bg-light-error-container border border-light-error p-gutter-md text-light-on-error-container font-body text-pp-body-md">{{ error }}</div>
+  <div *ngIf="mensaje" class="rounded bg-light-surface-variant border border-light-outline-variant p-gutter-md text-light-primary font-body text-pp-body-md">{{ mensaje }}</div>
+
+  <div *ngIf="loading" class="flex justify-center items-center py-12">
+    <div class="animate-spin rounded-full h-12 w-12 border-2 border-light-outline-variant border-t-light-primary"></div>
+  </div>
+
+  <ng-container *ngIf="!loading">
+    <section *ngIf="lotesPendientes.length" class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+      <div>
+        <h2 class="font-headline text-pp-title-lg text-light-on-surface">Fichas pendientes por lote</h2>
+        <p class="font-body text-pp-body-md text-light-on-surface-variant">Los lotes ya existen. Aquí se crean los aretes individuales sin volver a cargar raza, fecha ni cantidad.</p>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
+        <article *ngFor="let lote of lotesPendientes" class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+          <div>
+            <p class="font-mono text-pp-mono-md text-light-primary">{{ lote.codigo || 'Sin código' }} · {{ lote.name }}</p>
+            <p class="font-body text-pp-label-md text-light-on-surface-variant">{{ lote.fichasCreadas }} de {{ lote.fichasObjetivo }} fichas · {{ lote.raza }}</p>
+          </div>
+          <button type="button"
+                  [disabled]="saving"
+                  (click)="generarFichas(lote)"
+                  class="px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-body text-pp-label-md">
+            Generar aretes
+          </button>
+        </article>
+      </div>
+    </section>
+
+    <section *ngIf="mostrarNuevo" class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-sm border-b border-light-outline-variant pb-gutter-sm">
+        <h2 class="font-headline text-pp-title-lg text-light-on-surface">Nueva ficha de cerdo</h2>
+        <button type="button" (click)="mostrarNuevo = false" class="w-8 h-8 rounded border border-light-outline-variant inline-flex items-center justify-center">
+          <span class="material-symbols-outlined text-pp-title-md">close</span>
+        </button>
+      </div>
+      <form class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md" (ngSubmit)="guardarNuevo()">
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-body text-pp-label-md text-light-on-surface">Lote</span>
+          <select [(ngModel)]="nuevo.loteId" name="loteId" class="rounded bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-pp-body-md">
+            <option *ngFor="let lote of lotes" [value]="lote.id">{{ lote.codigo }} · {{ lote.name }}</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-body text-pp-label-md text-light-on-surface">Arete / Código</span>
+          <input [(ngModel)]="nuevo.codigo" name="codigo" type="text" placeholder="Se genera si lo dejas vacío" class="rounded bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs font-mono text-pp-mono-md">
+        </label>
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-body text-pp-label-md text-light-on-surface">Sexo</span>
+          <select [(ngModel)]="nuevo.sexo" name="sexo" class="rounded bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-pp-body-md">
+            <option>Macho</option>
+            <option>Hembra</option>
+            <option>Sin especificar</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-body text-pp-label-md text-light-on-surface">Estado</span>
+          <select [(ngModel)]="nuevo.estado" name="estado" class="rounded bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-pp-body-md">
+            <option>Activo</option>
+            <option>Vendido</option>
+            <option>Muerto</option>
+          </select>
+        </label>
+        <div class="sm:col-span-2 p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant">
+          <p class="font-body text-pp-label-md text-light-on-surface-variant">Datos tomados del lote</p>
+          <p class="font-body text-pp-body-md text-light-on-surface">{{ loteNuevo?.raza || 'Sin raza' }} · Nac./Compra: {{ loteNuevo?.birthdate || 'Sin fecha' }}</p>
+        </div>
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-body text-pp-label-md text-light-on-surface">Peso meta venta (kg)</span>
+          <input [(ngModel)]="nuevo.pesoMetaKg" name="pesoMetaKg" type="number" min="20" max="200" class="rounded bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs font-mono text-pp-mono-md">
+        </label>
+        <div class="flex items-end">
+          <button type="submit" [disabled]="saving" class="w-full px-gutter-md py-gutter-sm min-h-10 rounded bg-light-primary text-light-on-primary font-body text-pp-label-lg">Guardar ficha</button>
+        </div>
+      </form>
+    </section>
+
+    <div *ngIf="!cerdos.length" class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg">
+      <p class="font-body text-pp-body-md text-light-on-surface">Todavía no hay aretes. Genera las fichas desde los lotes existentes para empezar el control de peso.</p>
+    </div>
+
+    <div *ngIf="cerdos.length" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+      <aside class="lg:col-span-4 xl:col-span-3 flex flex-col gap-gutter-md">
+        <div class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <h2 class="font-headline text-pp-title-lg text-light-on-surface">Padrón de aretes</h2>
+            <span class="font-mono text-pp-mono-sm px-gutter-sm py-gutter-xs rounded bg-light-surface-container text-light-on-surface">{{ cerdosFiltrados.length }} cerdos</span>
+          </div>
+
+          <select [(ngModel)]="loteFiltro" class="rounded bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-pp-body-md">
+            <option value="">Todos los lotes</option>
+            <option *ngFor="let lote of lotes" [value]="lote.id">{{ lote.codigo }} · {{ lote.name }}</option>
+          </select>
+
+          <div class="flex flex-wrap gap-gutter-xs">
+            <button type="button" (click)="setFiltro('Todos')" class="px-gutter-sm py-gutter-xs rounded-full border font-body text-pp-label-md" [ngClass]="filtro === 'Todos' ? 'bg-light-primary text-light-on-primary border-light-primary' : 'bg-light-surface-container-lowest text-light-on-surface border-light-outline-variant'">Todos</button>
+            <button type="button" (click)="setFiltro('Activo')" class="px-gutter-sm py-gutter-xs rounded-full border font-body text-pp-label-md" [ngClass]="filtro === 'Activo' ? 'bg-light-primary text-light-on-primary border-light-primary' : 'bg-light-surface-container-lowest text-light-on-surface border-light-outline-variant'">Activos</button>
+            <button type="button" (click)="setFiltro('Alerta')" class="px-gutter-sm py-gutter-xs rounded-full border font-body text-pp-label-md" [ngClass]="filtro === 'Alerta' ? 'bg-light-primary text-light-on-primary border-light-primary' : 'bg-light-surface-container-lowest text-light-on-surface border-light-outline-variant'">Alertas</button>
+            <button type="button" (click)="setFiltro('Vendido')" class="px-gutter-sm py-gutter-xs rounded-full border font-body text-pp-label-md" [ngClass]="filtro === 'Vendido' ? 'bg-light-primary text-light-on-primary border-light-primary' : 'bg-light-surface-container-lowest text-light-on-surface border-light-outline-variant'">Vendidos</button>
+          </div>
+
+          <div class="flex flex-col gap-gutter-sm max-h-[70vh] overflow-y-auto">
+            <button type="button"
+                    *ngFor="let cerdo of cerdosFiltrados"
+                    (click)="seleccionar(cerdo.id)"
+                    class="w-full text-left rounded p-gutter-md border flex items-center justify-between gap-gutter-sm"
+                    [ngClass]="selected?.id === cerdo.id ? 'border-light-primary bg-light-surface-variant' : 'border-light-outline-variant bg-light-surface-container-low'">
+              <div class="flex flex-col gap-gutter-xs">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="font-mono text-pp-mono-md font-semibold text-light-on-surface">{{ cerdo.codigo }}</span>
+                  <span *ngIf="cerdo.alerta" class="px-gutter-xs py-0.5 rounded bg-light-error-container text-light-on-error-container font-body text-pp-label-sm">Baja ganancia</span>
+                  <span *ngIf="!cerdo.alerta" class="font-body text-pp-label-sm text-light-on-surface-variant">{{ cerdo.estado }}</span>
+                </div>
+                <span class="font-body text-pp-label-md text-light-on-surface-variant">{{ cerdo.loteCodigo }} · {{ cerdo.raza }}</span>
+              </div>
+              <div class="flex flex-col items-end">
+                <span class="font-mono text-pp-mono-md font-semibold text-light-on-surface tabular-nums">{{ cerdo.ultimoPeso != null ? (cerdo.ultimoPeso | number:'1.1-1') + ' kg' : 'Sin peso' }}</span>
+                <span class="font-mono text-pp-mono-sm tabular-nums" [ngClass]="cerdo.alerta ? 'text-light-error' : 'text-light-primary'">
+                  {{ cerdo.gananciaDiaria != null ? ((cerdo.gananciaDiaria >= 0 ? '+' : '') + (cerdo.gananciaDiaria | number:'1.2-2') + ' kg/d') : '—' }}
+                </span>
+              </div>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <section *ngIf="selected && paso === 'ficha'" class="lg:col-span-8 xl:col-span-9 flex flex-col gap-gutter-md">
+        <div *ngIf="alertaSeleccionada" class="rounded bg-light-error-container border border-light-error p-gutter-md flex items-center gap-gutter-md text-light-on-error-container">
+          <span class="material-symbols-outlined text-pp-headline-md" aria-hidden="true">warning</span>
+          <div>
+            <p class="font-body text-pp-label-lg">Alerta de ganancia diaria baja</p>
+            <p class="font-body text-pp-body-md">Este animal ganó menos de 0.45 kg/día en el último control. Revisa alimentación o salud.</p>
+          </div>
+        </div>
+
+        <article class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-lg">
+          <div class="flex items-start gap-gutter-md">
+            <div class="w-16 h-16 rounded bg-light-surface-container border border-light-outline-variant flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-pp-headline-lg text-light-primary" aria-hidden="true">pets</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center gap-gutter-sm flex-wrap">
+                <h2 class="font-headline text-pp-headline-lg text-light-on-surface">{{ selected.codigo }}</h2>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container border border-light-secondary font-body text-pp-label-md">{{ selected.estado }}</span>
+                <span class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container text-light-on-surface border border-light-outline-variant font-mono text-pp-mono-sm">{{ selected.loteCodigo }} · {{ selected.loteNombre }}</span>
+              </div>
+              <p class="font-body text-pp-body-md text-light-on-surface-variant">{{ selected.raza }} · {{ selected.sexo }} · Nac./Compra: {{ selected.birthdate || 'Sin fecha' }}</p>
+              <div class="flex flex-wrap gap-gutter-xs pt-gutter-xs">
+                <button type="button" (click)="cambiarEstado('Activo')" class="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant font-body text-pp-label-sm">Activo</button>
+                <button type="button" (click)="cambiarEstado('Vendido')" class="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant font-body text-pp-label-sm">Vendido</button>
+                <button type="button" (click)="cambiarEstado('Muerto')" class="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant font-body text-pp-label-sm">Muerto</button>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-gutter-sm p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant">
+            <span class="material-symbols-outlined text-pp-headline-md text-light-primary" aria-hidden="true">qr_code_2</span>
+            <div>
+              <p class="font-body text-pp-label-sm text-light-on-surface">Arete del animal</p>
+              <p class="font-mono text-pp-mono-md text-light-on-surface">{{ selected.codigo }}</p>
+            </div>
+          </div>
+        </article>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
+          <article class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full min-h-[132px]">
+            <span class="font-body text-pp-label-md text-light-on-surface-variant">Último peso</span>
+            <p class="font-headline text-pp-headline-md text-light-on-surface tabular-nums whitespace-nowrap">{{ ultimoControl ? formatKg(ultimoControl.pesoKg) : 'Sin peso' }}</p>
+            <span *ngIf="ultimoControl" class="font-mono text-pp-mono-sm text-light-primary tabular-nums whitespace-nowrap">{{ formatLb(ultimoControl.pesoKg) }}</span>
+            <span *ngIf="ultimoControl" class="font-mono text-[11px] leading-4 text-light-on-surface-variant tabular-nums whitespace-nowrap">{{ formatTon(ultimoControl.pesoKg) }}</span>
+            <span *ngIf="!ultimoControl" class="font-mono text-pp-mono-sm text-light-primary tabular-nums">Registra un control</span>
+            <span *ngIf="ultimoControl" class="font-mono text-pp-mono-sm text-light-on-surface-variant tabular-nums">{{ ultimoControl.perimetroCm }} × {{ ultimoControl.largoCm }} cm</span>
+          </article>
+          <article class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full min-h-[132px]">
+            <span class="font-body text-pp-label-md text-light-on-surface-variant">Ganancia diaria</span>
+            <p class="font-headline text-pp-headline-md text-light-primary tabular-nums whitespace-nowrap">{{ gananciaDiaria != null ? (gananciaDiaria | number:'1.2-2') + ' kg/d' : '—' }}</p>
+            <span class="font-mono text-pp-mono-sm text-light-on-surface-variant tabular-nums">
+              {{ ultimoControl && controlPrevio ? (((ultimoControl.pesoKg - controlPrevio.pesoKg) >= 0 ? '+' : '') + ((ultimoControl.pesoKg - controlPrevio.pesoKg) | number:'1.1-1') + ' kg en ' + diffLabel() ) : 'Se necesitan 2 controles' }}
+            </span>
+          </article>
+          <article class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full min-h-[132px]">
+            <span class="font-body text-pp-label-md text-light-on-surface-variant">Venta est. ({{ selected.pesoMetaKg }} kg)</span>
+            <p class="font-headline text-pp-headline-md text-light-on-surface tabular-nums whitespace-nowrap">{{ fechaVentaEstimada() }}</p>
+            <span class="font-mono text-pp-mono-sm text-light-on-surface-variant tabular-nums">{{ diasParaVenta() }}</span>
+          </article>
+          <article class="rounded bg-light-surface-container-low border border-light-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full min-h-[132px]">
+            <span class="font-body text-pp-label-md text-light-on-surface-variant">Costo del animal</span>
+            <p class="font-headline text-pp-headline-md text-success tabular-nums whitespace-nowrap">{{ costoPorAnimal | number:'1.2-2' }}</p>
+            <span class="font-mono text-pp-mono-sm text-light-on-surface-variant tabular-nums">Costo del lote / {{ selected.cantidadLote }} animales</span>
+          </article>
+        </div>
+
+        <article class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+            <h3 class="font-headline text-pp-title-lg text-light-on-surface">Curva de crecimiento</h3>
+            <div class="flex items-center gap-gutter-md">
+              <span class="inline-flex items-center gap-gutter-xs font-body text-pp-label-md text-light-on-surface"><span class="w-3 h-1.5 rounded bg-light-primary inline-block"></span>Peso medido (kg)</span>
+              <span class="inline-flex items-center gap-gutter-xs font-body text-pp-label-md text-light-on-surface"><span class="w-3 h-1.5 rounded bg-marigold inline-block"></span>Meta venta ({{ selected.pesoMetaKg }} kg)</span>
+            </div>
+          </div>
+          <div class="rounded bg-light-surface-container-low border border-light-outline-variant p-gutter-md">
+            <p *ngIf="!controles.length" class="font-body text-pp-body-md text-light-on-surface-variant">Aún no hay controles para dibujar la curva.</p>
+            <svg *ngIf="controles.length" viewBox="0 0 900 260" class="w-full h-auto block" role="img" aria-label="Gráfico de evolución de peso del cerdo">
+              <ng-container *ngFor="let tick of chartTicks()">
+                <line x1="52" [attr.y1]="chartY(tick)" x2="876" [attr.y2]="chartY(tick)" stroke="#E4E2DE" stroke-width="1"></line>
+                <text x="44" [attr.y]="chartY(tick) + 4" text-anchor="end" fill="#434655" font-family="Spline Sans Mono, monospace" font-size="12">{{ tick }}</text>
+              </ng-container>
+              <line x1="52" [attr.y1]="chartY(selected.pesoMetaKg)" x2="876" [attr.y2]="chartY(selected.pesoMetaKg)" stroke="#EAB308" stroke-width="2" stroke-dasharray="6 4"></line>
+              <polyline [attr.points]="chartPoints" fill="none" stroke="#0037B0" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></polyline>
+              <ng-container *ngFor="let control of controles; let i = index">
+                <circle [attr.cx]="chartX(i)" [attr.cy]="chartY(control.pesoKg)" r="5" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="2"></circle>
+                <text [attr.x]="chartX(i)" [attr.y]="chartY(control.pesoKg) - 12" text-anchor="middle" fill="#1B1C1A" font-family="Spline Sans Mono, monospace" font-size="12" font-weight="600">{{ control.pesoKg | number:'1.1-1' }} kg</text>
+                <text [attr.x]="chartX(i)" y="248" text-anchor="middle" fill="#434655" font-family="Spline Sans Mono, monospace" font-size="12">{{ control.fecha.slice(5) }}</text>
+              </ng-container>
+            </svg>
+          </div>
+        </article>
+
+        <article class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-gutter-md border-b border-light-outline-variant pb-gutter-md">
+            <div class="min-w-0">
+              <h3 class="font-headline text-pp-title-lg text-light-on-surface">Control mensual</h3>
+              <p class="font-body text-pp-body-md text-light-on-surface-variant">Cuando vayas a pesar, abre la calculadora. El resultado queda guardado en este chancho.</p>
+            </div>
+            <button type="button"
+                    (click)="abrirCalculadora()"
+                    class="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-sm min-h-10 rounded bg-light-primary text-light-on-primary font-body text-pp-label-lg shrink-0">
+              <span class="material-symbols-outlined text-pp-title-md" aria-hidden="true">straighten</span>
+              Registrar peso
+            </button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse table-fixed">
+              <thead>
+                <tr class="border-b border-light-outline-variant text-light-on-surface-variant">
+                  <th class="py-gutter-sm px-gutter-md font-body text-pp-label-md w-[16%]">Fecha</th>
+                  <th class="py-gutter-sm px-gutter-md font-body text-pp-label-md w-[14%]">Perímetro</th>
+                  <th class="py-gutter-sm px-gutter-md font-body text-pp-label-md w-[12%]">Largo</th>
+                  <th class="py-gutter-sm px-gutter-md font-body text-pp-label-md w-[22%]">Peso calc.</th>
+                  <th class="py-gutter-sm px-gutter-md font-body text-pp-label-md w-[14%]">Ganancia</th>
+                  <th class="py-gutter-sm px-gutter-md font-body text-pp-label-md w-[22%]">Observaciones</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-light-outline-variant font-mono text-pp-mono-md">
+                <tr *ngIf="!controles.length">
+                  <td colspan="6" class="py-gutter-md px-gutter-md font-body text-pp-body-md text-light-on-surface-variant">Aún no hay pesos de este arete. Pulsa Registrar peso para medir.</td>
+                </tr>
+                <tr *ngFor="let controlItem of controles.slice().reverse(); let i = index" class="hover:bg-light-surface-container-low">
+                  <td class="py-gutter-md px-gutter-md text-light-on-surface tabular-nums">{{ controlItem.fecha }}</td>
+                  <td class="py-gutter-md px-gutter-md text-light-primary tabular-nums">{{ controlItem.perimetroCm }} cm</td>
+                  <td class="py-gutter-md px-gutter-md text-light-secondary tabular-nums">{{ controlItem.largoCm }} cm</td>
+                  <td class="py-gutter-md px-gutter-md tabular-nums">
+                    <div class="peso-unidad-kg">{{ formatKg(controlItem.pesoKg) }}</div>
+                    <div class="peso-unidad-lb">{{ formatLb(controlItem.pesoKg) }}</div>
+                    <div class="peso-unidad-ton">{{ formatTon(controlItem.pesoKg) }}</div>
+                  </td>
+                  <td class="py-gutter-md px-gutter-md text-light-on-surface-variant tabular-nums">{{ gananciaControl(i) }}</td>
+                  <td class="py-gutter-md px-gutter-md font-body text-pp-body-md text-light-on-surface-variant">{{ controlItem.observaciones || '—' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section *ngIf="selected && paso === 'calculadora'" class="lg:col-span-8 xl:col-span-9 flex flex-col gap-gutter-md">
+        <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <button type="button" (click)="volverAFicha()" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded border border-light-outline-variant font-body text-pp-label-md">
+            <span class="material-symbols-outlined text-pp-title-md" aria-hidden="true">arrow_back</span>
+            Volver a la ficha
+          </button>
+          <p class="font-mono text-pp-mono-md text-light-on-surface">Registrando peso de {{ selected.codigo }}</p>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-md items-start">
+          <article class="xl:col-span-5 rounded bg-light-surface-container-lowest border border-light-on-surface p-gutter-lg flex flex-col gap-gutter-lg">
+            <header class="flex flex-col gap-gutter-xs border-b border-light-outline-variant pb-gutter-md">
+              <h2 class="font-headline text-pp-headline-md text-light-on-surface">Medidas anatómicas</h2>
+              <p class="font-body text-pp-body-md text-light-on-surface-variant">Elige una etapa referencial o ajusta la cinta métrica.</p>
+            </header>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <span class="font-body text-pp-label-md text-light-on-surface-variant">Etapa productiva rápida</span>
+              <div class="flex flex-wrap gap-gutter-xs">
+                <button type="button"
+                        *ngFor="let etapa of etapas"
+                        (click)="aplicarEtapa(etapa)"
+                        class="px-gutter-md py-gutter-xs min-h-[32px] rounded-full border font-body text-pp-label-md"
+                        [ngClass]="etapaActiva === etapa.id ? 'bg-light-primary text-light-on-primary border-light-primary' : 'bg-light-surface-container-lowest text-light-on-surface border-light-outline-variant'">
+                  {{ etapa.label }}
+                </button>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-gutter-sm p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <label class="flex items-center gap-gutter-xs font-body text-pp-label-lg text-light-on-surface">
+                  <span class="w-2.5 h-2.5 rounded-full bg-light-primary inline-block" aria-hidden="true"></span>
+                  Perímetro torácico
+                </label>
+                <div class="flex items-center gap-gutter-xs">
+                  <input [ngModel]="ptDisplay" (ngModelChange)="onPtNumero($event)" type="number" [attr.min]="unidad === 'metric' ? 40 : 15.7" [attr.max]="unidad === 'metric' ? 165 : 65" [attr.step]="unidad === 'metric' ? 1 : 0.1" class="w-20 px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant font-mono text-pp-mono-md text-light-primary text-right tabular-nums">
+                  <span class="font-mono text-pp-mono-sm text-light-on-surface-variant">{{ unidadLongitud }}</span>
+                </div>
+              </div>
+              <input [ngModel]="ptCm" (ngModelChange)="onPtRange($event)" type="range" min="40" max="165" step="1" class="peso-range w-full">
+              <div class="flex items-center justify-between text-light-on-surface-variant">
+                <span class="font-mono text-pp-mono-sm">{{ ptMinLabel }}</span>
+                <span class="font-body text-pp-label-sm">Vuelta al pecho, detrás de patas</span>
+                <span class="font-mono text-pp-mono-sm">{{ ptMaxLabel }}</span>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-gutter-sm p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant" [class.opacity-50]="formula === 'girth'" [class.pointer-events-none]="formula === 'girth'">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <label class="flex items-center gap-gutter-xs font-body text-pp-label-lg text-light-on-surface">
+                  <span class="w-2.5 h-2.5 rounded-full bg-marigold inline-block" aria-hidden="true"></span>
+                  Largo corporal
+                </label>
+                <div class="flex items-center gap-gutter-xs">
+                  <input [ngModel]="lcDisplay" (ngModelChange)="onLcNumero($event)" type="number" [attr.min]="unidad === 'metric' ? 40 : 15.7" [attr.max]="unidad === 'metric' ? 170 : 66.9" [attr.step]="unidad === 'metric' ? 1 : 0.1" class="w-20 px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant font-mono text-pp-mono-md text-light-secondary text-right tabular-nums">
+                  <span class="font-mono text-pp-mono-sm text-light-on-surface-variant">{{ unidadLongitud }}</span>
+                </div>
+              </div>
+              <input [ngModel]="lcCm" (ngModelChange)="onLcRange($event)" type="range" min="40" max="170" step="1" class="peso-range peso-range-lc w-full">
+              <div class="flex items-center justify-between text-light-on-surface-variant">
+                <span class="font-mono text-pp-mono-sm">{{ lcMinLabel }}</span>
+                <span class="font-body text-pp-label-sm">Orejas a base de cola</span>
+                <span class="font-mono text-pp-mono-sm">{{ lcMaxLabel }}</span>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-body text-pp-label-md text-light-on-surface">Ajuste con balanza (Factor)</span>
+                <span class="font-mono text-pp-mono-md text-light-primary tabular-nums">{{ factor | number:'1.1-1' }}</span>
+              </div>
+              <div class="flex items-center gap-gutter-xs">
+                <input [(ngModel)]="pesoRealBalanza" type="number" step="0.1" min="5" max="350" placeholder="Peso real en balanza (kg)" class="flex-1 px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant font-mono text-pp-mono-sm">
+                <button type="button" (click)="calibrarFactor()" class="px-gutter-sm py-gutter-xs rounded border border-light-on-surface bg-light-surface-container-lowest text-light-on-surface font-body text-pp-label-md">Calibrar</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-body text-pp-label-sm text-light-on-surface">Fecha</span>
+                <input [(ngModel)]="fechaControl" type="date" class="rounded bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs font-mono text-pp-mono-sm">
+              </label>
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-body text-pp-label-sm text-light-on-surface">Observaciones</span>
+                <input [(ngModel)]="observaciones" type="text" placeholder="Buen apetito" class="rounded bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-pp-body-md">
+              </label>
+            </div>
+
+            <footer class="flex items-center gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+              <button type="button" [disabled]="saving" (click)="guardarControl()" class="flex-1 inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm min-h-[40px] rounded bg-light-primary text-light-on-primary font-body text-pp-label-lg">
+                <span class="material-symbols-outlined text-pp-title-md" aria-hidden="true">add_circle</span>
+                Registrar en {{ selected.codigo }}
+              </button>
+              <button type="button" (click)="reiniciarMedidas()" class="inline-flex items-center justify-center px-gutter-md py-gutter-sm min-h-[40px] rounded border border-light-on-surface font-body text-pp-label-lg">Reiniciar</button>
+            </footer>
+          </article>
+
+          <div class="xl:col-span-7 flex flex-col gap-gutter-md">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-stretch">
+              <article class="md:col-span-7 rounded bg-light-surface-container-lowest border border-light-on-surface p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <span class="font-body text-pp-label-lg text-light-on-surface-variant">Peso vivo estimado</span>
+                  <span class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container border border-light-secondary font-body text-pp-label-md">{{ etapaActual.name }}</span>
+                </div>
+                <div class="flex items-end gap-gutter-md flex-wrap">
+                  <p class="font-headline text-pp-headline-lg text-light-on-surface tabular-nums">{{ formatKg(pesoEstimadoKg) }}</p>
+                  <p class="font-mono text-pp-mono-lg text-light-on-surface-variant tabular-nums">{{ formatLb(pesoEstimadoKg) }}</p>
+                  <p class="font-mono text-pp-mono-md text-light-on-surface-variant tabular-nums">{{ formatTon(pesoEstimadoKg) }}</p>
+                </div>
+                <p class="font-mono text-pp-mono-sm text-light-primary tabular-nums">{{ formulaTexto }}</p>
+              </article>
+              <article class="md:col-span-5 rounded bg-light-surface-container-low border border-light-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-md h-full">
+                <div>
+                  <span class="font-body text-pp-label-md text-light-on-surface-variant">Peso en canal estimado (~74%)</span>
+                  <p class="font-headline text-pp-headline-md text-light-on-surface tabular-nums">{{ formatKg(pesoCanalKg) }}</p>
+                  <p class="font-mono text-pp-mono-sm text-light-on-surface-variant tabular-nums">{{ formatLb(pesoCanalKg) }} · {{ formatTon(pesoCanalKg) }}</p>
+                </div>
+                <div class="border-t border-light-outline-variant pt-gutter-sm">
+                  <span class="font-body text-pp-label-md text-light-on-surface-variant">Margen estimado (±5 a 10%)</span>
+                  <p class="font-mono text-pp-mono-md text-light-on-surface tabular-nums">{{ formatKg(pesoMinKg) }} – {{ formatKg(pesoMaxKg) }}</p>
+                  <p class="font-mono text-pp-mono-sm text-light-on-surface-variant tabular-nums">{{ formatLb(pesoMinKg) }} – {{ formatLb(pesoMaxKg) }} · {{ formatTon(pesoMinKg) }} – {{ formatTon(pesoMaxKg) }}</p>
+                </div>
+              </article>
+            </div>
+
+            <article class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+              <header class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <h2 class="font-body text-pp-title-lg text-light-on-surface">Esquema anatómico de medición</h2>
+                <div class="flex items-center gap-gutter-md">
+                  <span class="inline-flex items-center gap-gutter-xs font-body text-pp-label-md text-light-on-surface"><span class="w-3 h-1.5 rounded bg-light-primary inline-block"></span>Perímetro (PT)</span>
+                  <span class="inline-flex items-center gap-gutter-xs font-body text-pp-label-md text-light-on-surface" [class.opacity-40]="formula === 'girth'"><span class="w-3 h-1.5 rounded bg-marigold inline-block"></span>Largo (LC)</span>
+                </div>
+              </header>
+
+              <div class="rounded bg-light-surface-container-low border border-light-outline-variant p-gutter-md overflow-hidden">
+                <svg class="pig-svg w-full h-auto block" viewBox="0 0 760 320" role="img" aria-label="Diagrama anatómico del cerdo mostrando perímetro torácico y largo corporal">
+                  <defs>
+                    <pattern id="peso-grid-pattern" width="20" height="20" patternUnits="userSpaceOnUse">
+                      <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#E4E2DE" stroke-width="1"></path>
+                    </pattern>
+                  </defs>
+                  <rect width="760" height="320" fill="url(#peso-grid-pattern)"></rect>
+                  <line x1="60" y1="278" x2="700" y2="278" stroke="#C4C5D7" stroke-width="1.5" stroke-dasharray="4 4"></line>
+                  <g class="pig-body-group" [style.transform]="'scale(' + pigScaleX.toFixed(3) + ', ' + pigScaleY.toFixed(3) + ')'">
+                    <path d="M 485 215 L 495 274 L 516 274 L 516 220 Z" fill="#EAE8E4" stroke="#1B1C1A" stroke-width="2" stroke-linejoin="round"></path>
+                    <path d="M 235 218 L 242 274 L 263 274 L 268 220 Z" fill="#EAE8E4" stroke="#1B1C1A" stroke-width="2" stroke-linejoin="round"></path>
+                    <path d="M 162 142 C 145 142, 128 152, 114 156 L 96 158 C 90 159, 88 166, 91 174 L 106 184 C 118 192, 134 198, 154 202 C 175 218, 200 226, 224 228 L 228 274 L 250 274 L 256 228 C 318 235, 420 236, 476 226 L 486 274 L 508 274 L 512 222 C 548 214, 578 194, 584 162 C 588 134, 570 106, 536 96 C 476 78, 340 76, 246 92 C 214 98, 188 110, 174 124 L 162 142 Z" fill="#FFFFFF" stroke="#1B1C1A" stroke-width="2.5" stroke-linejoin="round"></path>
+                    <path d="M 168 122 C 164 98, 188 88, 206 104 C 194 118, 180 124, 168 122 Z" fill="#F5F3EF" stroke="#1B1C1A" stroke-width="2" stroke-linejoin="round"></path>
+                    <circle cx="136" cy="156" r="3.5" fill="#1B1C1A"></circle>
+                    <path d="M 580 132 C 598 122, 608 136, 598 144 C 590 150, 584 140, 594 134 C 604 128, 614 134, 612 146" fill="none" stroke="#1B1C1A" stroke-width="2.2" stroke-linecap="round"></path>
+                    <line x1="94" y1="162" x2="94" y2="170" stroke="#1B1C1A" stroke-width="2" stroke-linecap="round"></line>
+                    <g>
+                      <path [attr.d]="ptBackPath" fill="none" stroke="#1D4ED8" stroke-width="2" stroke-dasharray="5 4" opacity="0.45"></path>
+                      <path [attr.d]="ptFrontPath" fill="none" stroke="#1D4ED8" [attr.stroke-width]="ptTapeWidth" stroke-linecap="round"></path>
+                      <circle cx="292" cy="86" r="4.5" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="1.5"></circle>
+                      <circle cx="292" cy="232" r="4.5" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="1.5"></circle>
+                      <rect x="242" y="144" width="100" height="28" rx="4" fill="#0037B0"></rect>
+                      <text x="292" y="162" text-anchor="middle" fill="#FFFFFF" font-family="Spline Sans Mono, monospace" font-size="13" font-weight="600">PT: {{ formatLongitud(ptCm) }}</text>
+                    </g>
+                    <g [attr.opacity]="formula === 'girth' ? 0.2 : 1">
+                      <line x1="196" y1="62" x2="196" y2="104" stroke="#785A00" stroke-width="1.5" stroke-dasharray="3 3"></line>
+                      <line x1="580" y1="62" x2="580" y2="132" stroke="#785A00" stroke-width="1.5" stroke-dasharray="3 3"></line>
+                      <line x1="196" y1="62" x2="580" y2="62" stroke="#EAB308" stroke-width="4" stroke-linecap="round"></line>
+                      <line x1="196" y1="54" x2="196" y2="70" stroke="#785A00" stroke-width="2.5"></line>
+                      <line x1="580" y1="54" x2="580" y2="70" stroke="#785A00" stroke-width="2.5"></line>
+                      <circle cx="196" cy="104" r="4" fill="#EAB308" stroke="#1B1C1A" stroke-width="1.5"></circle>
+                      <circle cx="580" cy="132" r="4" fill="#EAB308" stroke="#1B1C1A" stroke-width="1.5"></circle>
+                      <rect x="334" y="24" width="108" height="28" rx="4" fill="#FDC425" stroke="#785A00" stroke-width="1.5"></rect>
+                      <text x="388" y="42" text-anchor="middle" fill="#1B1C1A" font-family="Spline Sans Mono, monospace" font-size="13" font-weight="600">LC: {{ formatLongitud(lcCm) }}</text>
+                    </g>
+                  </g>
+                </svg>
+              </div>
+
+              <div class="flex flex-col gap-gutter-sm pt-gutter-xs">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <span class="font-body text-pp-label-md text-light-on-surface-variant">Escala de desarrollo zootécnico (0 – 180 kg)</span>
+                  <span class="font-mono text-pp-mono-sm text-light-on-surface tabular-nums">{{ textoTresUnidades(pesoEstimadoKg) }} · {{ etapaActual.note }}</span>
+                </div>
+                <div class="relative h-3 rounded bg-light-surface-container-highest border border-light-outline-variant overflow-hidden flex">
+                  <div class="h-full bg-light-surface-variant border-r border-light-outline-variant" style="width: 11.1%" title="Lechón: 0-20 kg"></div>
+                  <div class="h-full bg-light-surface-container border-r border-light-outline-variant" style="width: 13.9%" title="Recría: 20-45 kg"></div>
+                  <div class="h-full bg-light-secondary-container border-r border-light-outline-variant" style="width: 16.7%" title="Crecimiento: 45-75 kg"></div>
+                  <div class="h-full bg-light-primary-container border-r border-light-outline-variant" style="width: 25%" title="Engorde: 75-120 kg"></div>
+                  <div class="h-full bg-light-tertiary-container" style="width: 33.3%" title="Reproductor: 120-180 kg"></div>
+                  <div class="absolute top-0 bottom-0 w-1.5 bg-light-on-surface border border-light-surface" [style.left.%]="gaugePct"></div>
+                </div>
+                <div class="grid grid-cols-5 gap-gutter-xs text-light-on-surface-variant font-mono text-pp-mono-sm">
+                  <span>Lechón &lt;20</span>
+                  <span>Recría 20–45</span>
+                  <span>Crec. 45–75</span>
+                  <span class="text-light-primary font-semibold">Engorde 75–120</span>
+                  <span class="text-right">Reprod. &gt;120</span>
+                </div>
+              </div>
+
+              <div class="rounded bg-light-surface-container-low border border-light-outline-variant px-gutter-md py-gutter-sm flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-pp-title-md text-light-secondary shrink-0" aria-hidden="true">info</span>
+                <p class="font-body text-pp-body-md text-light-on-surface-variant">Estimación (±5 a 10% según raza y gordura). Mide con el cerdo quieto, parado derecho, cabeza al frente y antes de comer. Para dosificar medicinas o vender por peso, confirma con balanza.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <article class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex flex-wrap items-center justify-between gap-gutter-md border-b border-light-outline-variant pb-gutter-md">
+            <div>
+              <h2 class="font-headline text-pp-title-lg text-light-on-surface">Registro del lote {{ selected.loteCodigo }}</h2>
+              <p class="font-body text-pp-body-md text-light-on-surface-variant">Pesos ya guardados de los animales de este lote.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-gutter-lg">
+              <div>
+                <p class="font-body text-pp-label-sm text-light-on-surface-variant">Animales</p>
+                <p class="font-mono text-pp-mono-lg text-light-on-surface tabular-nums">{{ resumenLoteSeleccionado.animales }}</p>
+              </div>
+              <div>
+                <p class="font-body text-pp-label-sm text-light-on-surface-variant">Peso promedio</p>
+                <p class="font-mono text-pp-mono-lg text-light-primary tabular-nums">{{ formatKg(resumenLoteSeleccionado.promedio) }}</p>
+                <p class="font-mono text-pp-mono-sm text-light-on-surface-variant">{{ formatLb(resumenLoteSeleccionado.promedio) }} · {{ formatTon(resumenLoteSeleccionado.promedio) }}</p>
+              </div>
+              <div>
+                <p class="font-body text-pp-label-sm text-light-on-surface-variant">Peso total lote</p>
+                <p class="font-mono text-pp-mono-lg text-light-on-surface tabular-nums">{{ formatKg(resumenLoteSeleccionado.total) }}</p>
+                <p class="font-mono text-pp-mono-sm text-light-on-surface-variant">{{ formatLb(resumenLoteSeleccionado.total) }} · {{ formatTon(resumenLoteSeleccionado.total) }}</p>
+              </div>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-light-outline-variant text-light-on-surface-variant">
+                  <th class="py-gutter-sm px-gutter-sm font-body text-pp-label-md">Arete</th>
+                  <th class="py-gutter-sm px-gutter-sm font-body text-pp-label-md">Perímetro</th>
+                  <th class="py-gutter-sm px-gutter-sm font-body text-pp-label-md">Largo</th>
+                  <th class="py-gutter-sm px-gutter-sm font-body text-pp-label-md">Peso vivo</th>
+                  <th class="py-gutter-sm px-gutter-sm font-body text-pp-label-md">Canal (~74%)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-light-outline-variant font-mono text-pp-mono-md">
+                <tr *ngFor="let cerdo of cerdosDelLotePesados" class="hover:bg-light-surface-container-low">
+                  <td class="py-gutter-sm px-gutter-sm text-light-on-surface">{{ cerdo.codigo }}</td>
+                  <td class="py-gutter-sm px-gutter-sm text-light-primary tabular-nums">{{ cerdo.ultimoPt }} cm</td>
+                  <td class="py-gutter-sm px-gutter-sm text-light-secondary tabular-nums">{{ cerdo.ultimoLargo }} cm</td>
+                  <td class="py-gutter-sm px-gutter-sm font-semibold text-light-on-surface tabular-nums">
+                    <div class="peso-unidad-kg">{{ formatKg(cerdo.ultimoPeso || 0) }}</div>
+                    <div class="peso-unidad-lb">{{ formatLb(cerdo.ultimoPeso || 0) }}</div>
+                    <div class="peso-unidad-ton">{{ formatTon(cerdo.ultimoPeso || 0) }}</div>
+                  </td>
+                  <td class="py-gutter-sm px-gutter-sm text-light-on-surface-variant tabular-nums">{{ formatKg((cerdo.ultimoPeso || 0) * 0.74) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+    </div>
+  </ng-container>
+</div>

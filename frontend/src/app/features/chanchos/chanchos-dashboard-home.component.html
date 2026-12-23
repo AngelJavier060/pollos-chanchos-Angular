@@ -1,215 +1,208 @@
-<!-- Header del Dashboard -->
-<div class="dashboard-header flex items-center mb-8">
-  <img [src]="user?.profilePicture || 'assets/img/default-avatar.png'" alt="Avatar" class="h-16 w-16 rounded-full border-4 border-pink-400 mr-6">
-  <div>
-    <h1 class="text-3xl font-bold text-pink-700">Dashboard - Chanchos</h1>
-    <p class="text-gray-600 text-lg">Panel de control principal para gestión de cerdos</p>
-  </div>
-</div>
+<div class="chanchos-dash-home flex flex-col gap-gutter-lg max-w-7xl w-full mx-auto">
 
-<!-- Indicador de carga -->
-<div *ngIf="loading" class="flex justify-center items-center py-12">
-  <div class="animate-spin rounded-full h-16 w-16 border-b-2 border-pink-400"></div>
-</div>
-
-<ng-container *ngIf="!loading">
-  <!-- TARJETAS DE RESUMEN PRINCIPAL -->
-  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 mb-10">
-    <!-- Total de Lotes -->
-    <div class="metric-card bg-gradient-to-br from-pink-500 to-pink-600 text-white rounded-2xl p-6 shadow-xl transform hover:scale-105 transition-all duration-300">
-      <div class="flex items-center justify-between mb-4">
-        <div class="metric-icon bg-white bg-opacity-20 rounded-full p-3">
-          <i class="fas fa-clipboard-list text-2xl"></i>
-        </div>
-        <div class="text-right">
-          <div class="text-3xl font-bold">{{ metricas.totalLotes }}</div>
-          <div class="text-pink-100 text-sm">Total Lotes</div>
-        </div>
-      </div>
-      <div class="flex items-center text-pink-100">
-        <i class="fas fa-pig mr-2"></i>
-        <span class="text-sm">Gestión completa</span>
+  <!-- Page Title -->
+  <section class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+    <div class="flex items-center gap-gutter-md">
+      <img [src]="user?.profilePicture || 'assets/img/default-avatar.png'"
+           [alt]="'Perfil de ' + (user?.name || user?.username || 'usuario')"
+           class="w-12 h-12 rounded-full object-cover object-top border border-light-outline-variant shrink-0 hidden sm:block">
+      <div>
+        <h1 class="font-headline text-pp-headline-lg text-light-on-surface">Dashboard - Chanchos</h1>
+        <p class="font-body text-pp-body-md text-light-on-surface-variant">Panel de control principal para gestión de cerdos</p>
       </div>
     </div>
+  </section>
 
-    <!-- Lotes Activos -->
-    <div class="metric-card bg-gradient-to-br from-green-500 to-green-600 text-white rounded-2xl p-6 shadow-xl transform hover:scale-105 transition-all duration-300">
-      <div class="flex items-center justify-between mb-4">
-        <div class="metric-icon bg-white bg-opacity-20 rounded-full p-3">
-          <i class="fas fa-heart text-2xl"></i>
-        </div>
-        <div class="text-right">
-          <div class="text-3xl font-bold">{{ metricas.lotesActivos }}</div>
-          <div class="text-green-100 text-sm">Lotes Activos</div>
-        </div>
-      </div>
-      <div class="flex items-center text-green-100">
-        <i class="fas fa-check-circle mr-2"></i>
-        <span class="text-sm">En producción</span>
-      </div>
-    </div>
-
-    <!-- Total Chanchos -->
-    <div class="metric-card bg-gradient-to-br from-blue-500 to-blue-600 text-white rounded-2xl p-6 shadow-xl transform hover:scale-105 transition-all duration-300">
-      <div class="flex items-center justify-between mb-4">
-        <div class="metric-icon bg-white bg-opacity-20 rounded-full p-3">
-          <i class="fas fa-users text-2xl"></i>
-        </div>
-        <div class="text-right">
-          <div class="text-3xl font-bold">{{ metricas.totalChanchos }}</div>
-          <div class="text-blue-100 text-sm">Total Chanchos</div>
-        </div>
-      </div>
-      <div class="flex items-center text-blue-100">
-        <i class="fas fa-chart-line mr-2"></i>
-        <span class="text-sm">Animales activos</span>
-      </div>
-    </div>
-
-    <!-- Promedio de Edad -->
-    <div class="metric-card bg-gradient-to-br from-orange-500 to-orange-600 text-white rounded-2xl p-6 shadow-xl transform hover:scale-105 transition-all duration-300">
-      <div class="flex items-center justify-between mb-4">
-        <div class="metric-icon bg-white bg-opacity-20 rounded-full p-3">
-          <i class="fas fa-calendar text-2xl"></i>
-        </div>
-        <div class="text-right">
-          <div class="text-3xl font-bold">{{ metricas.promedioEdad }}</div>
-          <div class="text-orange-100 text-sm">Días promedio</div>
-        </div>
-      </div>
-      <div class="flex items-center text-orange-100">
-        <i class="fas fa-clock mr-2"></i>
-        <span class="text-sm">Edad de lotes</span>
-      </div>
-    </div>
+  <!-- Indicador de carga -->
+  <div *ngIf="loading" class="flex justify-center items-center py-12">
+    <div class="animate-spin rounded-full h-12 w-12 border-2 border-light-outline-variant border-t-light-primary"></div>
   </div>
 
-  <!-- GRÁFICOS DE PRODUCCIÓN / ESTADO DE ANIMALES -->
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-10">
-    <!-- Gráfico de distribución absoluta: Vivos / Vendidos / Muertos -->
-    <div class="chart-container bg-white rounded-2xl shadow-lg p-8">
-      <div class="chart-header flex items-center justify-between mb-6">
-        <h3 class="text-xl font-bold text-gray-800">
-          <i class="fas fa-chart-bar text-pink-600 mr-3"></i>
-          Distribución de animales
-        </h3>
-        <span class="chart-badge bg-pink-100 text-pink-700 px-3 py-1 rounded-full text-sm font-semibold">Estado actual</span>
-      </div>
-      
-      <div class="chart-content">
-        <!-- Gráfico de barras: Vivos / Vendidos / Muertos (cantidad absoluta) -->
-        <div class="flex items-end justify-between h-48 mb-4">
-          <div *ngFor="let item of produccionMensual" class="flex flex-col items-center w-16">
-            <div class="bar-container w-8 bg-gray-200 rounded-t-lg mb-2" style="height: 150px;">
-              <div class="bar bg-gradient-to-t from-pink-500 to-pink-400 rounded-t-lg transition-all duration-500"
-                   [style.height.%]="getBarHeight(item.valor)"></div>
+  <ng-container *ngIf="!loading">
+    <!-- 4 Core KPI Cards -->
+    <section aria-label="Indicadores principales" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
+      <article class="h-full p-gutter-md rounded bg-light-surface-container-lowest border border-light-outline-variant flex flex-col justify-between gap-gutter-md">
+        <div class="flex items-start justify-between gap-gutter-sm">
+          <div class="w-10 h-10 rounded bg-light-surface-variant text-light-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-pp-title-md" aria-hidden="true">assignment</span>
+          </div>
+          <div class="text-right">
+            <p class="font-display text-pp-headline-lg text-light-on-surface tabular-nums">{{ metricas.totalLotes }}</p>
+            <p class="font-body text-pp-label-md text-light-on-surface-variant">Total Lotes</p>
+          </div>
+        </div>
+        <div class="pt-gutter-sm border-t border-light-outline-variant flex items-center gap-gutter-xs text-light-on-surface-variant">
+          <span class="material-symbols-outlined text-pp-body-md text-light-primary" aria-hidden="true">folder_managed</span>
+          <span class="font-body text-pp-label-md">Gestión completa</span>
+        </div>
+      </article>
+
+      <article class="h-full p-gutter-md rounded bg-light-surface-container-lowest border border-light-outline-variant flex flex-col justify-between gap-gutter-md">
+        <div class="flex items-start justify-between gap-gutter-sm">
+          <div class="w-10 h-10 rounded bg-light-surface-container-low text-success flex items-center justify-center border border-light-outline-variant shrink-0">
+            <span class="material-symbols-outlined fill text-pp-title-md" aria-hidden="true">check_circle</span>
+          </div>
+          <div class="text-right">
+            <p class="font-display text-pp-headline-lg text-light-on-surface tabular-nums">{{ metricas.lotesActivos }}</p>
+            <p class="font-body text-pp-label-md text-light-on-surface-variant">Lotes Activos</p>
+          </div>
+        </div>
+        <div class="pt-gutter-sm border-t border-light-outline-variant flex items-center gap-gutter-xs text-success">
+          <span class="material-symbols-outlined text-pp-body-md" aria-hidden="true">verified</span>
+          <span class="font-body text-pp-label-md">En producción</span>
+        </div>
+      </article>
+
+      <article class="h-full p-gutter-md rounded bg-light-surface-container-lowest border border-light-outline-variant flex flex-col justify-between gap-gutter-md">
+        <div class="flex items-start justify-between gap-gutter-sm">
+          <div class="w-10 h-10 rounded bg-light-surface-variant text-light-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-pp-title-md" aria-hidden="true">groups</span>
+          </div>
+          <div class="text-right">
+            <p class="font-display text-pp-headline-lg text-light-on-surface tabular-nums">{{ metricas.totalChanchos }}</p>
+            <p class="font-body text-pp-label-md text-light-on-surface-variant">Total Chanchos</p>
+          </div>
+        </div>
+        <div class="pt-gutter-sm border-t border-light-outline-variant flex items-center gap-gutter-xs text-light-primary">
+          <span class="material-symbols-outlined text-pp-body-md" aria-hidden="true">trending_up</span>
+          <span class="font-body text-pp-label-md">Animales activos</span>
+        </div>
+      </article>
+
+      <article class="h-full p-gutter-md rounded bg-light-surface-container-lowest border border-light-outline-variant flex flex-col justify-between gap-gutter-md">
+        <div class="flex items-start justify-between gap-gutter-sm">
+          <div class="w-10 h-10 rounded bg-light-surface-container-low text-warning flex items-center justify-center border border-light-outline-variant shrink-0">
+            <span class="material-symbols-outlined text-pp-title-md" aria-hidden="true">calendar_today</span>
+          </div>
+          <div class="text-right">
+            <p class="font-display text-pp-headline-lg text-light-on-surface tabular-nums">{{ metricas.promedioEdad }}</p>
+            <p class="font-body text-pp-label-md text-light-on-surface-variant">Días promedio</p>
+          </div>
+        </div>
+        <div class="pt-gutter-sm border-t border-light-outline-variant flex items-center gap-gutter-xs text-warning">
+          <span class="material-symbols-outlined text-pp-body-md" aria-hidden="true">schedule</span>
+          <span class="font-body text-pp-label-md">Edad de lotes</span>
+        </div>
+      </article>
+    </section>
+
+    <!-- Charts Row -->
+    <section aria-label="Distribución del hato" class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md items-stretch">
+      <article class="h-full p-gutter-lg rounded bg-light-surface-container-lowest border border-light-outline-variant flex flex-col justify-between gap-gutter-lg">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-pp-title-md text-light-primary" aria-hidden="true">bar_chart</span>
+            <h2 class="font-headline text-pp-title-lg text-light-on-surface">Distribución de animales</h2>
+          </div>
+          <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-variant text-light-primary font-body text-pp-label-md">Estado actual</span>
+        </div>
+
+        <div class="w-full">
+          <svg viewBox="0 0 420 180" class="w-full h-44" role="img"
+               [attr.aria-label]="'Gráfico de barras: Vivos ' + resumenAnimales.actuales + ', Vendidos ' + resumenAnimales.vendidos + ', Muertos ' + resumenAnimales.muertos">
+            <line x1="36" y1="20" x2="400" y2="20" stroke="#E4E2DE" stroke-width="1"></line>
+            <line x1="36" y1="55" x2="400" y2="55" stroke="#E4E2DE" stroke-width="1"></line>
+            <line x1="36" y1="90" x2="400" y2="90" stroke="#E4E2DE" stroke-width="1"></line>
+            <line x1="36" y1="125" x2="400" y2="125" stroke="#C4C5D7" stroke-width="1.5"></line>
+
+            <text x="28" y="24" text-anchor="end" fill="#434655" font-size="11" font-family="Spline Sans Mono, monospace">{{ getChartTick(3) }}</text>
+            <text x="28" y="59" text-anchor="end" fill="#434655" font-size="11" font-family="Spline Sans Mono, monospace">{{ getChartTick(2) }}</text>
+            <text x="28" y="94" text-anchor="end" fill="#434655" font-size="11" font-family="Spline Sans Mono, monospace">{{ getChartTick(1) }}</text>
+            <text x="28" y="129" text-anchor="end" fill="#434655" font-size="11" font-family="Spline Sans Mono, monospace">0</text>
+
+            <rect [attr.x]="82" [attr.y]="getBarY(resumenAnimales.actuales)" width="52" [attr.height]="getBarHeightPx(resumenAnimales.actuales)" rx="4" fill="#15803D"></rect>
+            <text x="108" [attr.y]="getBarLabelY(resumenAnimales.actuales)" text-anchor="middle" fill="#1B1C1A" font-size="13" font-weight="600" font-family="Spline Sans Mono, monospace">{{ resumenAnimales.actuales }}</text>
+            <text x="108" y="150" text-anchor="middle" fill="#434655" font-size="12" font-family="Poppins, sans-serif">Vivos</text>
+
+            <rect [attr.x]="196" [attr.y]="getBarY(resumenAnimales.vendidos)" width="52" [attr.height]="getBarHeightPx(resumenAnimales.vendidos)" rx="4" fill="#0037B0"></rect>
+            <text x="222" [attr.y]="getBarLabelY(resumenAnimales.vendidos)" text-anchor="middle" fill="#1B1C1A" font-size="13" font-weight="600" font-family="Spline Sans Mono, monospace">{{ resumenAnimales.vendidos }}</text>
+            <text x="222" y="150" text-anchor="middle" fill="#434655" font-size="12" font-family="Poppins, sans-serif">Vendidos</text>
+
+            <rect [attr.x]="310" [attr.y]="getBarY(resumenAnimales.muertos)" width="52" [attr.height]="getBarHeightPx(resumenAnimales.muertos)" rx="2" [attr.fill]="resumenAnimales.muertos > 0 ? '#BA1A1A' : '#C4C5D7'"></rect>
+            <text x="336" [attr.y]="getBarLabelY(resumenAnimales.muertos)" text-anchor="middle" fill="#434655" font-size="13" font-weight="600" font-family="Spline Sans Mono, monospace">{{ resumenAnimales.muertos }}</text>
+            <text x="336" y="150" text-anchor="middle" fill="#434655" font-size="12" font-family="Poppins, sans-serif">Muertos</text>
+          </svg>
+        </div>
+      </article>
+
+      <article class="h-full p-gutter-lg rounded bg-light-surface-container-lowest border border-light-outline-variant flex flex-col justify-between gap-gutter-lg">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-pp-title-md text-light-primary" aria-hidden="true">pie_chart</span>
+            <h2 class="font-headline text-pp-title-lg text-light-on-surface">Distribución porcentual</h2>
+          </div>
+          <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant font-body text-pp-label-md">Vivos / Vendidos / Muertos</span>
+        </div>
+
+        <div class="flex flex-col gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-body text-pp-body-md text-light-on-surface">Vivos</span>
+              <span class="font-mono text-pp-mono-md text-success tabular-nums">{{ estadoSalud.excelente }}%</span>
             </div>
-            <span class="text-xs text-gray-600 font-medium">{{ item.mes.substring(0, 3) }}</span>
-            <span class="text-xs text-gray-500">{{ item.valor }}</span>
+            <div class="w-full h-2.5 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-full rounded-full bg-success transition-all duration-500" [style.width.%]="estadoSalud.excelente"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-body text-pp-body-md text-light-on-surface">Vendidos</span>
+              <span class="font-mono text-pp-mono-md text-light-primary tabular-nums">{{ estadoSalud.bueno }}%</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-full rounded-full bg-light-primary transition-all duration-500" [style.width.%]="estadoSalud.bueno"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-body text-pp-body-md text-light-on-surface">Muertos</span>
+              <span class="font-mono text-pp-mono-md text-light-on-surface-variant tabular-nums">{{ estadoSalud.regular }}%</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-full rounded-full bg-light-outline transition-all duration-500" [style.width.%]="estadoSalud.regular"></div>
+            </div>
           </div>
         </div>
+      </article>
+    </section>
+
+    <!-- Resumen Ejecutivo -->
+    <section aria-label="Resumen Ejecutivo" class="p-gutter-lg rounded bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-pp-title-md text-light-primary" aria-hidden="true">analytics</span>
+          <h2 class="font-headline text-pp-title-lg text-light-on-surface">Resumen Ejecutivo</h2>
+        </div>
+        <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-variant text-light-primary font-body text-pp-label-md">Tiempo Real</span>
       </div>
-    </div>
 
-    <!-- Gráfico porcentual: Vivos / Vendidos / Muertos -->
-    <div class="chart-container bg-white rounded-2xl shadow-lg p-8">
-      <div class="chart-header flex items-center justify-between mb-6">
-        <h3 class="text-xl font-bold text-gray-800">
-          <i class="fas fa-chart-pie text-red-500 mr-3"></i>
-          Distribución porcentual de animales
-        </h3>
-        <span class="chart-badge bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm font-semibold">Vivos / Vendidos / Muertos</span>
-      </div>
-      
-      <div class="chart-content space-y-4">
-        <!-- Vivos -->
-        <div class="health-item">
-          <div class="flex justify-between items-center mb-2">
-            <span class="text-gray-700 font-medium">Vivos</span>
-            <span class="text-green-600 font-bold">{{ estadoSalud.excelente }}%</span>
-          </div>
-          <div class="progress-bar bg-gray-200 rounded-full h-3">
-            <div class="progress-fill bg-gradient-to-r from-green-400 to-green-500 h-3 rounded-full transition-all duration-500"
-                 [style.width.%]="estadoSalud.excelente"></div>
-          </div>
-        </div>
-
-        <!-- Vendidos -->
-        <div class="health-item">
-          <div class="flex justify-between items-center mb-2">
-            <span class="text-gray-700 font-medium">Vendidos</span>
-            <span class="text-blue-600 font-bold">{{ estadoSalud.bueno }}%</span>
-          </div>
-          <div class="progress-bar bg-gray-200 rounded-full h-3">
-            <div class="progress-fill bg-gradient-to-r from-blue-400 to-blue-500 h-3 rounded-full transition-all duration-500"
-                 [style.width.%]="estadoSalud.bueno"></div>
-          </div>
-        </div>
-
-        <!-- Muertos -->
-        <div class="health-item">
-          <div class="flex justify-between items-center mb-2">
-            <span class="text-gray-700 font-medium">Muertos</span>
-            <span class="text-yellow-600 font-bold">{{ estadoSalud.regular }}%</span>
-          </div>
-          <div class="progress-bar bg-gray-200 rounded-full h-3">
-            <div class="progress-fill bg-gradient-to-r from-yellow-400 to-yellow-500 h-3 rounded-full transition-all duration-500"
-                 [style.width.%]="estadoSalud.regular"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- RESUMEN EJECUTIVO -->
-  <div class="executive-summary bg-white rounded-2xl shadow-lg p-8">
-    <div class="summary-header flex items-center justify-between mb-6">
-      <h3 class="text-xl font-bold text-gray-800">
-        <i class="fas fa-chart-pie text-purple-600 mr-3"></i>
-        Resumen Ejecutivo
-      </h3>
-      <span class="summary-badge bg-purple-100 text-purple-700 px-3 py-1 rounded-full text-sm font-semibold">Tiempo Real</span>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-      <!-- Tendencia de Producción -->
-      <div class="summary-item bg-gradient-to-br from-gray-50 to-gray-100 rounded-xl p-6">
-        <div class="flex items-center justify-between">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+        <div class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-gutter-sm">
           <div>
-            <p class="text-gray-600 text-sm font-medium mb-1">Tendencia de Producción</p>
-            <p [class]="getTendenciaColor()" class="text-lg font-bold">{{ resumenEjecutivo.tendenciaProduccion }}</p>
+            <p class="font-body text-pp-label-md text-light-on-surface-variant">Tendencia de Producción</p>
+            <p class="font-body text-pp-title-lg" [ngClass]="getTendenciaColor()">{{ resumenEjecutivo.tendenciaProduccion }}</p>
           </div>
-          <div [class]="getTendenciaColor()" class="text-2xl">
-            <i [class]="getTendenciaIcon()"></i>
-          </div>
+          <span class="material-symbols-outlined text-pp-headline-md" [ngClass]="getTendenciaColor()" aria-hidden="true">{{ getTendenciaIcon() }}</span>
         </div>
-      </div>
 
-      <!-- Alertas Activas -->
-      <div class="summary-item bg-gradient-to-br from-orange-50 to-orange-100 rounded-xl p-6">
-        <div class="flex items-center justify-between">
+        <div class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-gutter-sm">
           <div>
-            <p class="text-gray-600 text-sm font-medium mb-1">Alertas Activas</p>
-            <p class="text-orange-600 text-lg font-bold">{{ resumenEjecutivo.alertasActivas }}</p>
+            <p class="font-body text-pp-label-md text-light-on-surface-variant">Alertas Activas</p>
+            <p class="font-mono text-pp-mono-lg text-warning tabular-nums">{{ resumenEjecutivo.alertasActivas }}</p>
           </div>
-          <div class="text-orange-500 text-2xl">
-            <i class="fas fa-exclamation-triangle"></i>
-          </div>
+          <span class="material-symbols-outlined text-pp-headline-md text-warning" aria-hidden="true">warning</span>
         </div>
-      </div>
 
-      <!-- Eficiencia General -->
-      <div class="summary-item bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-6">
-        <div class="flex items-center justify-between">
+        <div class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-gutter-sm">
           <div>
-            <p class="text-gray-600 text-sm font-medium mb-1">Eficiencia General</p>
-            <p class="text-green-600 text-lg font-bold">{{ resumenEjecutivo.eficienciaGeneral }}%</p>
+            <p class="font-body text-pp-label-md text-light-on-surface-variant">Eficiencia General</p>
+            <p class="font-mono text-pp-mono-lg text-success tabular-nums">{{ resumenEjecutivo.eficienciaGeneral }}%</p>
           </div>
-          <div class="text-green-500 text-2xl">
-            <i class="fas fa-trophy"></i>
-          </div>
+          <span class="material-symbols-outlined text-pp-headline-md text-success" aria-hidden="true">emoji_events</span>
         </div>
       </div>
-    </div>
-  </div>
-</ng-container> 
+    </section>
+  </ng-container>
+</div>

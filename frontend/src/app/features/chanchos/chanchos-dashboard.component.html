@@ -1,192 +1,246 @@
 <!-- Layout principal con sidebar -->
-<div class="chanchos-dashboard-layout flex min-h-screen bg-gradient-to-br from-gray-50 to-gray-100" [class.dark-mode]="isDarkMode">
-  <!-- SIDEBAR PROFESIONAL -->
-  <aside class="sidebar bg-gradient-to-b from-white to-gray-50 shadow-2xl flex flex-col border-r border-gray-200 relative min-h-screen"
-         [ngClass]="{ 'collapsed': isSidebarCollapsed }"
-         [class.w-80]="!isSidebarCollapsed"
-         [class.w-20]="isSidebarCollapsed">
-    <!-- Efecto de fondo decorativo -->
-    <div class="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-pink-400/10 to-rose-400/10 rounded-full -translate-y-16 translate-x-16"></div>
-    <div class="absolute bottom-0 left-0 w-24 h-24 bg-gradient-to-tr from-pink-400/10 to-purple-400/10 rounded-full translate-y-12 -translate-x-12"></div>
-    
-    <!-- Tarjeta de Perfil (igual a Pollos) -->
-    <div class="profile-card p-4">
-      <div class="profile-card__inner">
-        <img [src]="user?.profilePicture || 'assets/img/default-avatar.png'" alt="Avatar" class="avatar" />
-        <div class="info" *ngIf="!isSidebarCollapsed">
-          <div class="name">{{ user?.name || user?.username }}</div>
-          <div class="role">{{ (user?.roles?.[0] || 'Usuario') | titlecase }}</div>
+<div class="chanchos-dashboard-layout min-h-screen flex flex-col lg:flex-row bg-light-background text-light-on-surface font-body antialiased"
+     [class.dark-mode]="isDarkMode"
+     [class.dark]="isDarkMode">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div *ngIf="isMobileSidebarOpen"
+       class="fixed inset-0 bg-light-on-surface/40 z-30 lg:hidden"
+       aria-hidden="true"
+       (click)="closeMobileSidebar()"></div>
+
+  <!-- Persistent Left Sidebar -->
+  <aside class="sidebar fixed inset-y-0 left-0 z-40 bg-light-surface-container-low border-r border-light-outline-variant flex flex-col justify-between transform transition-transform duration-200 ease-out lg:translate-x-0 lg:static"
+         [ngClass]="{
+           'collapsed': isSidebarCollapsed,
+           'w-64': !isSidebarCollapsed,
+           'w-20': isSidebarCollapsed,
+           '-translate-x-full': !isMobileSidebarOpen,
+           'translate-x-0': isMobileSidebarOpen
+         }">
+    <div class="flex flex-col gap-gutter-lg p-gutter-md">
+      <!-- Brand Header -->
+      <div class="flex items-center justify-between px-gutter-sm pt-gutter-xs">
+        <div class="flex items-center gap-gutter-sm min-w-0">
+          <img src="assets/logo-granja-elvita.png" alt="Logo Granja Elvita" class="w-8 h-8 object-contain shrink-0">
+          <div *ngIf="!isSidebarCollapsed" class="min-w-0">
+            <span class="font-headline text-pp-title-md text-light-on-surface block truncate">Granja Elvita</span>
+            <span class="font-body text-pp-label-md text-light-on-surface-variant block">Gestión Porcina</span>
+          </div>
+        </div>
+        <button type="button"
+                aria-label="Cerrar menú"
+                class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface"
+                (click)="closeMobileSidebar()">
+          <span class="material-symbols-outlined text-pp-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <!-- Compact Professional User Profile Card -->
+      <div class="p-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant flex items-center gap-gutter-sm"
+           [class.justify-center]="isSidebarCollapsed">
+        <img [src]="user?.profilePicture || 'assets/img/default-avatar.png'"
+             [alt]="user?.name || user?.username || 'Avatar'"
+             class="w-12 h-12 rounded-full object-cover object-top border border-light-outline-variant shrink-0">
+        <div class="min-w-0" *ngIf="!isSidebarCollapsed">
+          <p class="font-body text-pp-label-lg text-light-on-surface truncate">{{ user?.name || user?.username }}</p>
+          <p class="font-mono text-pp-mono-sm text-light-on-surface-variant truncate">{{ user?.roles?.[0] || 'Usuario' }}</p>
         </div>
       </div>
-      <div class="divider" *ngIf="!isSidebarCollapsed"></div>
+
+      <!-- Primary Navigation Menu -->
+      <nav aria-label="Menú principal" class="flex flex-col gap-gutter-xs">
+        <a routerLink="dashboard" routerLinkActive="active"
+           class="nav-item flex items-center gap-gutter-sm px-gutter-md py-gutter-sm min-h-10 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-150"
+           [class.justify-center]="isSidebarCollapsed"
+           (click)="closeMobileSidebar()">
+          <span class="material-symbols-outlined text-pp-title-md shrink-0" aria-hidden="true">dashboard</span>
+          <span class="font-body text-pp-body-md" *ngIf="!isSidebarCollapsed">Dashboard</span>
+        </a>
+
+        <a routerLink="alimentacion" routerLinkActive="active"
+           class="nav-item flex items-center gap-gutter-sm px-gutter-md py-gutter-sm min-h-10 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-150"
+           [class.justify-center]="isSidebarCollapsed"
+           (click)="closeMobileSidebar()">
+          <span class="material-symbols-outlined text-pp-title-md shrink-0" aria-hidden="true">restaurant</span>
+          <span class="font-body text-pp-body-md" *ngIf="!isSidebarCollapsed">Alimentación</span>
+        </a>
+
+        <a routerLink="lotes" routerLinkActive="active"
+           class="nav-item flex items-center gap-gutter-sm px-gutter-md py-gutter-sm min-h-10 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-150"
+           [class.justify-center]="isSidebarCollapsed"
+           (click)="closeMobileSidebar()">
+          <span class="material-symbols-outlined text-pp-title-md shrink-0" aria-hidden="true">inventory_2</span>
+          <span class="font-body text-pp-body-md" *ngIf="!isSidebarCollapsed">Lotes</span>
+        </a>
+
+        <a routerLink="peso" routerLinkActive="active"
+           class="nav-item flex items-center gap-gutter-sm px-gutter-md py-gutter-sm min-h-10 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-150"
+           [class.justify-center]="isSidebarCollapsed"
+           (click)="closeMobileSidebar()">
+          <span class="material-symbols-outlined text-pp-title-md shrink-0" aria-hidden="true">monitor_weight</span>
+          <span class="font-body text-pp-body-md" *ngIf="!isSidebarCollapsed">Peso de Animales</span>
+        </a>
+
+        <a routerLink="historico" routerLinkActive="active"
+           class="nav-item flex items-center gap-gutter-sm px-gutter-md py-gutter-sm min-h-10 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-150"
+           [class.justify-center]="isSidebarCollapsed"
+           (click)="closeMobileSidebar()">
+          <span class="material-symbols-outlined text-pp-title-md shrink-0" aria-hidden="true">history</span>
+          <span class="font-body text-pp-body-md" *ngIf="!isSidebarCollapsed">Histórico</span>
+        </a>
+
+        <a routerLink="mortalidad" routerLinkActive="active"
+           class="nav-item flex items-center gap-gutter-sm px-gutter-md py-gutter-sm min-h-10 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-150"
+           [class.justify-center]="isSidebarCollapsed"
+           (click)="closeMobileSidebar()">
+          <span class="material-symbols-outlined text-pp-title-md shrink-0" aria-hidden="true">warning</span>
+          <span class="font-body text-pp-body-md" *ngIf="!isSidebarCollapsed">Mortalidad</span>
+        </a>
+
+        <a routerLink="morbilidad" routerLinkActive="active"
+           class="nav-item flex items-center gap-gutter-sm px-gutter-md py-gutter-sm min-h-10 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-150"
+           [class.justify-center]="isSidebarCollapsed"
+           (click)="closeMobileSidebar()">
+          <span class="material-symbols-outlined text-pp-title-md shrink-0" aria-hidden="true">medical_services</span>
+          <span class="font-body text-pp-body-md" *ngIf="!isSidebarCollapsed">Morbilidad</span>
+        </a>
+
+        <a routerLink="gestacion" routerLinkActive="active"
+           class="nav-item flex items-center gap-gutter-sm px-gutter-md py-gutter-sm min-h-10 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-150"
+           [class.justify-center]="isSidebarCollapsed"
+           (click)="closeMobileSidebar()">
+          <span class="material-symbols-outlined text-pp-title-md shrink-0" aria-hidden="true">favorite</span>
+          <span class="font-body text-pp-body-md" *ngIf="!isSidebarCollapsed">Control de Gestación</span>
+        </a>
+
+        <a *ngIf="isAdmin()" routerLink="inventario" routerLinkActive="active"
+           class="nav-item flex items-center gap-gutter-sm px-gutter-md py-gutter-sm min-h-10 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-150"
+           [class.justify-center]="isSidebarCollapsed"
+           (click)="closeMobileSidebar()">
+          <span class="material-symbols-outlined text-pp-title-md shrink-0" aria-hidden="true">warehouse</span>
+          <span class="font-body text-pp-body-md" *ngIf="!isSidebarCollapsed">Inventario</span>
+        </a>
+      </nav>
     </div>
 
-    <!-- Navegación del sidebar -->
-    <nav class="flex-1 p-4 space-y-2 overflow-y-auto min-h-0">
-      <ul class="space-y-1">
-        <li>
-          <a routerLink="dashboard" routerLinkActive="active"
-             class="nav-item group flex items-center px-3 py-2.5 rounded-xl text-gray-700 hover:bg-gray-100 transition-all duration-200 font-medium">
-            <i class="fas fa-chart-line text-sm mr-3"></i>
-            <span class="flex-1">Dashboard</span>
-          </a>
-        </li>
-        <li>
-          <a routerLink="alimentacion" routerLinkActive="active"
-             class="nav-item group flex items-center px-3 py-2.5 rounded-xl text-gray-700 hover:bg-gray-100 transition-all duration-200 font-medium">
-            <i class="fas fa-utensils text-sm mr-3"></i>
-            <span class="flex-1">Alimentación</span>
-          </a>
-        </li>
-        <li>
-          <a routerLink="lotes" routerLinkActive="active"
-             class="nav-item group flex items-center px-3 py-2.5 rounded-xl text-gray-700 hover:bg-gray-100 transition-all duration-200 font-medium">
-            <i class="fas fa-clipboard-list text-sm mr-3"></i>
-            <span class="flex-1">Lotes</span>
-          </a>
-        </li>
-        <li>
-          <a routerLink="historico" routerLinkActive="active"
-             class="nav-item group flex items-center px-3 py-2.5 rounded-xl text-gray-700 hover:bg-gray-100 transition-all duration-200 font-medium">
-            <i class="fas fa-archive text-sm mr-3"></i>
-            <span class="flex-1">Histórico</span>
-          </a>
-        </li>
-        <li>
-          <a routerLink="mortalidad" routerLinkActive="active"
-             class="nav-item group flex items-center px-3 py-2.5 rounded-xl text-gray-700 hover:bg-gray-100 transition-all duration-200 font-medium">
-            <i class="fas fa-exclamation-triangle text-sm mr-3"></i>
-            <span class="flex-1">Mortalidad</span>
-          </a>
-        </li>
-        <li>
-          <a routerLink="morbilidad" routerLinkActive="active"
-             class="nav-item group flex items-center px-3 py-2.5 rounded-xl text-gray-700 hover:bg-gray-100 transition-all duration-200 font-medium">
-            <i class="fas fa-stethoscope text-sm mr-3"></i>
-            <span class="flex-1">Morbilidad</span>
-          </a>
-        </li>
-        <li>
-          <a routerLink="gestacion" routerLinkActive="active"
-             class="nav-item group flex items-center px-3 py-2.5 rounded-xl text-gray-700 hover:bg-pink-50 hover:text-pink-800 transition-all duration-200 font-medium">
-            <i class="fas fa-heart text-sm mr-3 text-pink-600"></i>
-            <span class="flex-1">Control de Gestación</span>
-          </a>
-        </li>
-        <li *ngIf="isAdmin()">
-          <a routerLink="inventario" routerLinkActive="active"
-             class="nav-item group flex items-center px-3 py-2.5 rounded-xl text-gray-700 hover:bg-gray-100 transition-all duration-200 font-medium">
-            <i class="fas fa-warehouse text-sm mr-3"></i>
-            <span class="flex-1">Inventario</span>
-          </a>
-        </li>
-      </ul>
-    </nav>
+    <!-- Sidebar Footer -->
+    <div class="p-gutter-md border-t border-light-outline-variant" *ngIf="!isSidebarCollapsed">
+      <div class="p-gutter-sm rounded bg-light-surface-container border border-light-outline-variant">
+        <p class="font-body text-pp-label-md text-light-on-surface">Fórmula Zoometría</p>
+        <p class="font-mono text-pp-mono-sm text-light-on-surface-variant tabular-nums">PT² × L × 69.3</p>
+      </div>
+    </div>
   </aside>
 
-  <!-- CONTENIDO PRINCIPAL -->
-  <main class="flex-1 flex flex-col min-h-screen bg-white">
-    <!-- Barra Superior Mejorada -->
-    <header class="bg-white border-b border-gray-200 px-6 py-4 shadow-sm">
-      <div class="flex items-center justify-between">
-        <!-- Breadcrumb -->
-        <div class="flex items-center space-x-3">
-          <h1 class="text-xl font-bold text-gray-800">Panel de Control</h1>
-          <span class="text-gray-400">/</span>
-          <span class="text-sm text-gray-600">Chanchos</span>
-          <span class="text-gray-400">/</span>
-          <span class="text-sm text-pink-600 font-medium">Dashboard</span>
+  <!-- Main Workspace -->
+  <div class="flex-1 min-w-0 flex flex-col min-h-screen">
+
+    <!-- Top Utility Bar -->
+    <header class="bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-md lg:px-gutter-lg py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm">
+        <button type="button"
+                aria-label="Abrir menú"
+                class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface"
+                (click)="openMobileSidebar()">
+          <span class="material-symbols-outlined text-pp-title-md" aria-hidden="true">menu</span>
+        </button>
+        <button type="button"
+                class="hidden lg:inline-flex items-center justify-center w-10 h-10 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container"
+                (click)="toggleSidebarCollapse()"
+                title="Colapsar/Expandir menú">
+          <span class="material-symbols-outlined text-pp-title-md" aria-hidden="true">{{ isSidebarCollapsed ? 'menu' : 'menu_open' }}</span>
+        </button>
+        <nav aria-label="Ruta de navegación" class="flex items-center gap-gutter-xs font-body text-pp-body-md text-light-on-surface-variant">
+          <span>Panel de Control</span>
+          <span aria-hidden="true">/</span>
+          <span>Chanchos</span>
+          <span aria-hidden="true">/</span>
+          <span class="text-light-primary font-medium">{{ currentSection }}</span>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-gutter-md">
+        <div class="relative hidden sm:block">
+          <span class="material-symbols-outlined text-pp-title-md text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+          <input type="search"
+                 aria-label="Buscar lotes"
+                 placeholder="Buscar lotes..."
+                 class="w-56 pl-9 pr-3 py-gutter-xs min-h-10 rounded border border-light-outline-variant bg-light-surface-container-low font-body text-pp-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-0">
         </div>
-        
-        <!-- Acciones Rápidas -->
-        <div class="flex items-center space-x-4">
-          <!-- Toggle Sidebar -->
-          <button class="p-2 rounded-lg hover:bg-gray-100 transition-colors" (click)="toggleSidebarCollapse()" title="Colapsar/Expandir menú">
-            <i class="fas text-gray-600" [ngClass]="{ 'fa-bars': isSidebarCollapsed, 'fa-chevron-left': !isSidebarCollapsed }"></i>
+
+        <button type="button"
+                aria-label="Notificaciones"
+                class="relative inline-flex items-center justify-center w-10 h-10 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container">
+          <span class="material-symbols-outlined text-pp-title-md" aria-hidden="true">notifications</span>
+          <span class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-light-error text-light-on-error font-mono text-pp-mono-sm flex items-center justify-center tabular-nums">3</span>
+        </button>
+
+        <div class="relative user-menu-container flex items-center gap-gutter-sm pl-gutter-sm border-l border-light-outline-variant">
+          <button type="button"
+                  (click)="isUserMenuOpen = !isUserMenuOpen"
+                  class="flex items-center gap-gutter-sm p-1 rounded hover:bg-light-surface-container transition-colors">
+            <img [src]="user?.profilePicture || 'assets/img/default-avatar.png'"
+                 alt="Avatar"
+                 class="w-9 h-9 rounded-full object-cover object-top border border-light-outline-variant shrink-0">
+            <div class="hidden md:block text-left">
+              <p class="font-body text-pp-label-md text-light-on-surface leading-tight">{{ user?.name || user?.username }}</p>
+              <p class="font-mono text-pp-mono-sm text-light-on-surface-variant leading-tight">{{ user?.roles?.[0] }}</p>
+            </div>
+            <span class="material-symbols-outlined text-pp-title-md text-light-on-surface-variant hidden md:inline" aria-hidden="true">expand_more</span>
           </button>
-          
-          <!-- Notificaciones -->
-          <button class="relative p-2 rounded-lg hover:bg-gray-100 transition-colors">
-            <i class="fas fa-bell text-gray-600"></i>
-            <span class="absolute -top-1 -right-1 h-4 w-4 bg-red-500 text-white text-xs rounded-full flex items-center justify-center font-bold">3</span>
-          </button>
-          
-          <!-- Búsqueda Rápida -->
-          <div class="relative">
-            <input type="text" 
-                   placeholder="Buscar lotes..." 
-                   class="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent w-64">
-            <i class="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
-          </div>
-          
-                     <!-- Menu Usuario -->
-           <div class="relative user-menu-container">
-            <button (click)="isUserMenuOpen = !isUserMenuOpen" 
-                    class="flex items-center space-x-3 p-2 rounded-lg hover:bg-gray-100 transition-colors">
-              <img [src]="user?.profilePicture || 'assets/img/default-avatar.png'" 
-                   alt="Avatar" 
-                   class="w-8 h-8 rounded-full border-2 border-gray-200">
-              <div class="text-left">
-                <p class="text-sm font-semibold text-gray-800">{{ user?.name || user?.username }}</p>
-                <p class="text-xs text-gray-500">{{ user?.roles?.[0] }}</p>
-              </div>
-              <i class="fas fa-chevron-down text-gray-400 text-xs"></i>
-            </button>
-            
-                         <!-- Dropdown Menu -->
-             <div *ngIf="isUserMenuOpen" 
-                  class="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-2xl border border-gray-100 overflow-hidden"
-                  style="z-index: 9999;">
-              <!-- Header del dropdown -->
-              <div class="p-4 bg-gradient-to-r from-pink-50 to-rose-50 border-b border-gray-100">
-                <div class="flex items-center space-x-3">
-                  <img [src]="user?.profilePicture || 'assets/img/default-avatar.png'" 
-                       alt="Avatar" 
-                       class="w-10 h-10 rounded-full border-2 border-pink-400">
-                  <div>
-                    <p class="font-semibold text-gray-800">{{ user?.name || user?.username }}</p>
-                    <p class="text-xs text-gray-600">{{ user?.email }}</p>
-                  </div>
+
+          <div *ngIf="isUserMenuOpen"
+               class="absolute right-0 top-full mt-2 w-64 bg-light-surface-container-lowest rounded border border-light-outline-variant overflow-hidden"
+               style="z-index: 9999;">
+            <div class="p-gutter-md bg-light-surface-container-low border-b border-light-outline-variant">
+              <div class="flex items-center gap-gutter-sm">
+                <img [src]="user?.profilePicture || 'assets/img/default-avatar.png'"
+                     alt="Avatar"
+                     class="w-10 h-10 rounded-full border border-light-outline-variant">
+                <div class="min-w-0">
+                  <p class="font-body text-pp-label-lg text-light-on-surface truncate">{{ user?.name || user?.username }}</p>
+                  <p class="font-body text-pp-label-md text-light-on-surface-variant truncate">{{ user?.email }}</p>
                 </div>
               </div>
-              
-              <!-- Menu Items -->
-              <div class="py-2">
-                <a routerLink="/profile" 
-                   (click)="isUserMenuOpen = false" 
-                   class="flex items-center px-4 py-3 text-gray-700 hover:bg-gray-50 transition-colors">
-                  <i class="fas fa-user mr-3 text-gray-500"></i>
-                  <span class="font-medium">Mi Perfil</span>
-                </a>
-                
-                <a href="#" 
-                   class="flex items-center px-4 py-3 text-gray-700 hover:bg-gray-50 transition-colors">
-                  <i class="fas fa-cog mr-3 text-gray-500"></i>
-                  <span class="font-medium">Configuración</span>
-                </a>
-                
-                <div class="border-t border-gray-100 my-2"></div>
-                
-                <button (click)="logout(); isUserMenuOpen = false" 
-                        class="flex items-center w-full px-4 py-3 text-red-600 hover:bg-red-50 transition-colors">
-                  <i class="fas fa-sign-out-alt mr-3"></i>
-                  <span class="font-medium">Cerrar Sesión</span>
-                </button>
-              </div>
+            </div>
+
+            <div class="py-gutter-xs">
+              <a routerLink="/profile"
+                 (click)="isUserMenuOpen = false"
+                 class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm text-light-on-surface hover:bg-light-surface-container transition-colors">
+                <span class="material-symbols-outlined text-pp-title-md text-light-on-surface-variant" aria-hidden="true">person</span>
+                <span class="font-body text-pp-body-md">Mi Perfil</span>
+              </a>
+
+              <a href="#"
+                 class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm text-light-on-surface hover:bg-light-surface-container transition-colors">
+                <span class="material-symbols-outlined text-pp-title-md text-light-on-surface-variant" aria-hidden="true">settings</span>
+                <span class="font-body text-pp-body-md">Configuración</span>
+              </a>
+
+              <div class="border-t border-light-outline-variant my-gutter-xs"></div>
+
+              <button type="button"
+                      (click)="logout(); isUserMenuOpen = false"
+                      class="flex items-center gap-gutter-sm w-full px-gutter-md py-gutter-sm text-light-error hover:bg-light-error-container transition-colors">
+                <span class="material-symbols-outlined text-pp-title-md" aria-hidden="true">logout</span>
+                <span class="font-body text-pp-body-md">Cerrar Sesión</span>
+              </button>
             </div>
           </div>
         </div>
       </div>
     </header>
-    
+
     <!-- Contenido Dinámico -->
-    <div class="flex-1 p-6 bg-gray-50">
+    <div class="flex-1 p-gutter-md lg:p-gutter-lg pb-20 bg-light-background">
       <router-outlet></router-outlet>
     </div>
-  </main>
+  </div>
 
   <!-- Botón flotante para cambiar tema -->
   <button class="theme-toggle" (click)="toggleTheme()" [title]="isDarkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
-    <i [class]="isDarkMode ? 'fas fa-sun' : 'fas fa-moon'"></i>
+    <span class="material-symbols-outlined" aria-hidden="true">{{ isDarkMode ? 'light_mode' : 'dark_mode' }}</span>
   </button>
-</div> 
+</div>

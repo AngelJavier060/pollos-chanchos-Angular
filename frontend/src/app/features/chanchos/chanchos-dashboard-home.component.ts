@@ -166,7 +166,10 @@ export class ChanchosDashboardHomeComponent implements OnInit {
    * Obtener el máximo valor de producción para el gráfico
    */
   getMaxProduccion(): number {
-    return Math.max(...this.produccionMensual.map(item => item.valor));
+    if (!this.produccionMensual.length) {
+      return 0;
+    }
+    return Math.max(...this.produccionMensual.map(item => item.valor), 0);
   }
 
   /**
@@ -174,7 +177,42 @@ export class ChanchosDashboardHomeComponent implements OnInit {
    */
   getBarHeight(valor: number): number {
     const max = this.getMaxProduccion();
+    if (max <= 0) {
+      return 0;
+    }
     return (valor / max) * 100;
+  }
+
+  getChartScaleMax(): number {
+    const max = Math.max(
+      this.resumenAnimales.actuales,
+      this.resumenAnimales.vendidos,
+      this.resumenAnimales.muertos,
+      1
+    );
+    const step = Math.ceil(max / 3);
+    return Math.max(step * 3, 3);
+  }
+
+  getChartTick(level: number): number {
+    return Math.round((this.getChartScaleMax() / 3) * level);
+  }
+
+  getBarHeightPx(valor: number): number {
+    const scale = this.getChartScaleMax();
+    const height = (Math.max(valor, 0) / scale) * 105;
+    if (valor <= 0) {
+      return 4;
+    }
+    return Math.max(height, 6);
+  }
+
+  getBarY(valor: number): number {
+    return 125 - this.getBarHeightPx(valor);
+  }
+
+  getBarLabelY(valor: number): number {
+    return this.getBarY(valor) - 8;
   }
 
   /**
@@ -182,9 +220,9 @@ export class ChanchosDashboardHomeComponent implements OnInit {
    */
   getTendenciaColor(): string {
     switch (this.resumenEjecutivo.tendenciaProduccion) {
-      case 'Positiva': return 'text-green-600';
-      case 'Negativa': return 'text-red-600';
-      default: return 'text-yellow-600';
+      case 'Positiva': return 'text-success';
+      case 'Negativa': return 'text-light-error';
+      default: return 'text-warning';
     }
   }
 
@@ -193,9 +231,9 @@ export class ChanchosDashboardHomeComponent implements OnInit {
    */
   getTendenciaIcon(): string {
     switch (this.resumenEjecutivo.tendenciaProduccion) {
-      case 'Positiva': return 'fas fa-arrow-up';
-      case 'Negativa': return 'fas fa-arrow-down';
-      default: return 'fas fa-minus';
+      case 'Positiva': return 'trending_up';
+      case 'Negativa': return 'trending_down';
+      default: return 'trending_flat';
     }
   }
 } 

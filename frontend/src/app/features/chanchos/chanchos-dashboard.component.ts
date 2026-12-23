@@ -1,9 +1,11 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
+import { NavigationEnd, Router } from '@angular/router';
 import { AuthDirectService } from '../../core/services/auth-direct.service';
 import { User } from '../../shared/models/user.model';
 import { LoteService } from '../lotes/services/lote.service';
 import { PlanAlimentacionService } from '../plan-nutricional/services/plan-alimentacion.service';
 import { Subscription, interval } from 'rxjs';
+import { filter } from 'rxjs/operators';
 
 @Component({
   selector: 'app-chanchos-dashboard',
@@ -14,7 +16,9 @@ export class ChanchosDashboardComponent implements OnInit, OnDestroy {
   user: User | null = null;
   isUserMenuOpen = false;
   isSidebarCollapsed = false;
+  isMobileSidebarOpen = false;
   isDarkMode = false; // Tema claro/oscuro
+  currentSection = 'Dashboard';
 
   // Estadísticas en tiempo real
   sidebarStats = {
@@ -35,13 +39,23 @@ export class ChanchosDashboardComponent implements OnInit, OnDestroy {
   constructor(
     private authService: AuthDirectService,
     private loteService: LoteService,
-    private planService: PlanAlimentacionService
+    private planService: PlanAlimentacionService,
+    private router: Router
   ) {}
 
   ngOnInit(): void {
     this.user = this.authService.currentUserValue;
     this.cargarEstadisticasIniciales();
     this.iniciarActualizacionEnTiempoReal();
+    this.updateCurrentSection();
+
+    const routeSub = this.router.events
+      .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
+      .subscribe(() => {
+        this.updateCurrentSection();
+        this.closeMobileSidebar();
+      });
+    this.subscriptions.add(routeSub);
     
     // Listener para cerrar el menú al hacer clic fuera
     document.addEventListener('click', (event) => {
@@ -90,6 +104,31 @@ export class ChanchosDashboardComponent implements OnInit, OnDestroy {
    */
   toggleSidebarCollapse(): void {
     this.isSidebarCollapsed = !this.isSidebarCollapsed;
+  }
+
+  openMobileSidebar(): void {
+    this.isMobileSidebarOpen = true;
+  }
+
+  closeMobileSidebar(): void {
+    this.isMobileSidebarOpen = false;
+  }
+
+  private updateCurrentSection(): void {
+    const url = this.router.url.split('?')[0];
+    const section = url.split('/').filter(Boolean).pop() || 'dashboard';
+    const labels: Record<string, string> = {
+      dashboard: 'Dashboard',
+      alimentacion: 'Alimentación',
+      lotes: 'Lotes',
+      peso: 'Peso de Animales',
+      historico: 'Histórico',
+      mortalidad: 'Mortalidad',
+      morbilidad: 'Morbilidad',
+      gestacion: 'Control de Gestación',
+      inventario: 'Inventario'
+    };
+    this.currentSection = labels[section] || 'Dashboard';
   }
 
   /**
