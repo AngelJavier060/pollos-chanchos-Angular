@@ -7,6 +7,7 @@ import { catchError, forkJoin, of, Subscription } from 'rxjs';
 import { VentasService } from '../../../shared/services/ventas.service';
 import { ProductService } from '../../../shared/services/product.service';
 import { Animal } from '../../../shared/models/product.model';
+import { AuthDirectService } from '../../../core/services/auth-direct.service';
 
 @Component({
   selector: 'app-ventas-animales-widget',
@@ -40,9 +41,9 @@ import { Animal } from '../../../shared/models/product.model';
     <!-- Resumen de ventas de animales (periodo seleccionado) -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
       <article class="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-amber-500 p-5 shadow-sm">
-        <div class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Monto efectivo</div>
+        <div class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Monto pagado</div>
         <div class="text-3xl font-extrabold text-slate-900 mt-2">{{ totalCostoVentasAnim | currency:'USD':'symbol-narrow' }}</div>
-        <div class="text-xs text-slate-500 mt-2">Solo ventas ya pagadas</div>
+        <div class="text-xs text-slate-500 mt-2">Solo ventas con estado Pagado</div>
       </article>
       <article class="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-pink-500 p-5 shadow-sm">
         <div class="text-[11px] font-bold uppercase tracking-wider text-pink-600">🐷 Chanchos</div>
@@ -55,7 +56,7 @@ import { Animal } from '../../../shared/models/product.model';
         <div class="text-xs text-blue-600 mt-2 font-semibold">{{ montoPollosPeriodo | currency:'USD':'symbol-narrow' }}</div>
       </article>
       <article class="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-amber-400 p-5 shadow-sm">
-        <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Por pagar</div>
+        <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Por cobrar</div>
         <div class="text-3xl font-extrabold text-amber-700 mt-2">{{ montoPorPagar | currency:'USD':'symbol-narrow' }}</div>
         <div class="text-xs text-slate-500 mt-2">{{ cantidadPorPagar }} pendiente(s). No suma arriba.</div>
       </article>
@@ -64,7 +65,7 @@ import { Animal } from '../../../shared/models/product.model';
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
         <h3 class="text-base font-bold text-slate-900">Evolución de ingresos</h3>
-        <p class="text-xs text-slate-500 mt-0.5">Solo lo efectivo del periodo</p>
+        <p class="text-xs text-slate-500 mt-0.5">Solo ventas pagadas del periodo</p>
         <div class="mt-4 flex items-end gap-3 h-56 overflow-x-auto" *ngIf="barrasIngresos.length; else sinBarras">
           <div *ngFor="let b of barrasIngresos" class="flex flex-col items-center justify-end min-w-[64px] h-full">
             <div class="flex items-end gap-1 h-44">
@@ -74,7 +75,7 @@ import { Animal } from '../../../shared/models/product.model';
             <span class="text-[10px] text-slate-500 mt-2 font-semibold">{{ b.label }}</span>
           </div>
         </div>
-        <ng-template #sinBarras><p class="text-sm text-slate-400 py-8 text-center">No hay ingresos efectivos en este periodo.</p></ng-template>
+        <ng-template #sinBarras><p class="text-sm text-slate-400 py-8 text-center">No hay ingresos pagados en este periodo.</p></ng-template>
         <div class="flex gap-4 text-xs text-slate-600 mt-3">
           <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-violet-600"></span> Chanchos</span>
           <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-blue-400"></span> Pollos</span>
@@ -82,7 +83,7 @@ import { Animal } from '../../../shared/models/product.model';
       </div>
       <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
         <h3 class="text-base font-bold text-slate-900">Distribución por especie</h3>
-        <p class="text-xs text-slate-500 mt-0.5">Sobre lo ya cobrado</p>
+        <p class="text-xs text-slate-500 mt-0.5">Sobre lo ya pagado</p>
         <div class="relative w-40 h-40 mx-auto my-4">
           <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
             <circle cx="60" cy="60" r="48" fill="transparent" stroke="#f1f5f9" stroke-width="16"></circle>
@@ -103,13 +104,13 @@ import { Animal } from '../../../shared/models/product.model';
 
     <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
       <h3 class="text-base font-bold text-slate-900">Rendimiento por lotes</h3>
-      <p class="text-xs text-slate-500 mt-0.5">Lo efectivo suma. Lo por pagar se muestra aparte.</p>
+      <p class="text-xs text-slate-500 mt-0.5">Lo pagado suma. Lo por cobrar se muestra aparte.</p>
       <div class="mt-4 space-y-4" *ngIf="rendimientoLotes.length; else sinLotesRend">
         <div *ngFor="let r of rendimientoLotes">
           <div class="flex justify-between items-center text-xs mb-1 gap-2">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="font-bold text-slate-800">{{ r.nombre }}</span>
-              <span *ngIf="r.porPagar > 0" class="text-[10px] font-semibold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">Por pagar {{ r.porPagar | currency:'USD':'symbol-narrow' }}</span>
+              <span *ngIf="r.porPagar > 0" class="text-[10px] font-semibold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">Por cobrar {{ r.porPagar | currency:'USD':'symbol-narrow' }}</span>
               <span *ngIf="r.restantes <= 0" class="text-[10px] font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">Histórico</span>
             </div>
             <span class="text-slate-600 font-semibold whitespace-nowrap">{{ r.vendidos }} vendidos • {{ r.efectivo | currency:'USD':'symbol-narrow' }}</span>
@@ -177,12 +178,12 @@ import { Animal } from '../../../shared/models/product.model';
           <input [(ngModel)]="venta.precioUnit" (ngModelChange)="recalcularTotal()" type="number" step="0.01" class="w-full border rounded px-3 py-2" />
         </div>
         <div class="md:col-span-5">
-          <label class="block text-sm text-gray-600 mb-1">Cobro</label>
+          <label class="block text-sm text-gray-600 mb-1">Estado de pago</label>
           <div class="flex gap-2">
             <button type="button" (click)="cobroAlGuardar='PAGADO'" class="px-3 py-2 rounded-xl text-sm font-semibold border"
-              [ngClass]="cobroAlGuardar==='PAGADO' ? 'bg-emerald-50 text-emerald-700 border-emerald-400' : 'bg-white text-slate-600 border-slate-200'">Efectivo</button>
+              [ngClass]="cobroAlGuardar==='PAGADO' ? 'bg-emerald-50 text-emerald-700 border-emerald-400' : 'bg-white text-slate-600 border-slate-200'">Pagado</button>
             <button type="button" (click)="cobroAlGuardar='POR_COBRAR'" class="px-3 py-2 rounded-xl text-sm font-semibold border"
-              [ngClass]="cobroAlGuardar==='POR_COBRAR' ? 'bg-amber-50 text-amber-700 border-amber-400' : 'bg-white text-slate-600 border-slate-200'">Por pagar</button>
+              [ngClass]="cobroAlGuardar==='POR_COBRAR' ? 'bg-amber-50 text-amber-700 border-amber-400' : 'bg-white text-slate-600 border-slate-200'">Por cobrar</button>
           </div>
         </div>
         <div class="md:col-span-5">
@@ -245,7 +246,7 @@ import { Animal } from '../../../shared/models/product.model';
                 <th class="px-4 py-3">Observaciones</th>
                 <th class="px-4 py-3">Precio Unit.</th>
                 <th class="px-4 py-3">Total</th>
-                <th class="px-4 py-3">Cobro</th>
+                <th class="px-4 py-3">Estado de pago</th>
                 <th class="px-4 py-3">Acciones</th>
               </tr>
             </thead>
@@ -279,14 +280,11 @@ import { Animal } from '../../../shared/models/product.model';
                 </td>
                 <td class="px-4 py-2">{{ (editingIdAnim===v.id ? (editAnimModel.cantidad*editAnimModel.precioUnit) : v.total) | currency:'USD':'symbol-narrow' }}</td>
                 <td class="px-4 py-2">
-                  <div class="flex flex-col gap-1">
-                    <span class="inline-flex w-fit px-2 py-0.5 rounded-full text-[11px] font-bold" [ngClass]="esPorPagar(v) ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'">
-                      {{ esPorPagar(v) ? 'Por pagar' : 'Efectivo' }}
-                    </span>
-                    <span *ngIf="pagadorDe(v)" class="text-[11px] text-slate-600">Pagó {{ pagadorDe(v) }}<ng-container *ngIf="fechaPagoDe(v)"> • {{ fechaPagoDe(v) }}</ng-container></span>
-                    <button *ngIf="esPorPagar(v)" type="button" (click)="abrirCobro(v, false)" class="text-left text-[11px] font-bold text-emerald-700 hover:underline">Registrar pago</button>
-                    <button type="button" (click)="abrirCobro(v, true)" class="text-left text-[11px] font-semibold text-violet-700 hover:underline">Editar cobro</button>
-                  </div>
+                  <span class="inline-flex w-fit px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                    [ngClass]="esPorPagar(v) ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'">
+                    {{ etiquetaEstadoPago(v) }}
+                  </span>
+                  <span *ngIf="!esPorPagar(v) && detallePago(v)" class="block text-[11px] text-slate-500 mt-1">{{ detallePago(v) }}</span>
                 </td>
                 <td class="px-4 py-2">
                   <ng-container *ngIf="editingIdAnim===v.id; else accionesViewA">
@@ -296,7 +294,12 @@ import { Animal } from '../../../shared/models/product.model';
                     </div>
                   </ng-container>
                   <ng-template #accionesViewA>
-                    <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <button *ngIf="puedeGestionarPago && esPorPagar(v)" type="button" (click)="abrirEstadoPago(v)"
+                        class="px-2 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
+                        title="Registrar que ya pagaron">
+                        Registrar pago
+                      </button>
                       <button (click)="startEditAnim(v)" class="p-1 rounded hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-200" title="Editar">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 text-blue-600">
                           <path d="M12 20h9"/>
@@ -436,21 +439,18 @@ import { Animal } from '../../../shared/models/product.model';
 
     <div *ngIf="cobroModal" class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
       <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-5">
-        <h3 class="text-lg font-bold text-slate-900">{{ cobroModal.editar ? 'Editar cobro' : 'Registrar pago' }}</h3>
+        <h3 class="text-lg font-bold text-slate-900">Registrar pago</h3>
         <p class="text-sm text-slate-500 mt-1">{{ displayLoteLabel(cobroModal.venta) }} • {{ cobroModal.venta.total | currency:'USD':'symbol-narrow' }}</p>
-        <label class="mt-4 flex items-center gap-2 text-sm font-semibold text-amber-800" *ngIf="cobroModal.editar">
-          <input type="checkbox" [(ngModel)]="cobroModal.porPagar" />
-          Marcar como por pagar (no suma en estadísticas)
-        </label>
-        <div class="mt-3" *ngIf="!cobroModal.porPagar">
+        <p class="mt-3 text-xs text-slate-500">La venta quedará como <span class="font-bold text-emerald-700">Pagado</span> y sumará en las estadísticas.</p>
+        <div class="mt-4">
           <label class="block text-sm text-slate-600 mb-1">Quién paga</label>
           <input [(ngModel)]="cobroModal.pagador" class="w-full border rounded-xl px-3 py-2" placeholder="Nombre de quien paga" />
-          <label class="block text-sm text-slate-600 mb-1 mt-3">Cuándo paga</label>
+          <label class="block text-sm text-slate-600 mb-1 mt-3">Fecha de pago</label>
           <input [(ngModel)]="cobroModal.fecha" type="date" class="w-full border rounded-xl px-3 py-2" />
         </div>
         <div class="flex justify-end gap-2 mt-5">
           <button type="button" (click)="cobroModal=null" class="px-3 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm">Cancelar</button>
-          <button type="button" (click)="confirmarCobro()" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">Guardar</button>
+          <button type="button" (click)="confirmarCobro()" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">Guardar como pagado</button>
         </div>
       </div>
     </div>
@@ -484,7 +484,16 @@ export class VentasAnimalesWidgetComponent implements OnInit, OnDestroy {
 
   private sub?: Subscription;
 
-  constructor(private loteService: LoteService, private ventasService: VentasService, private productService: ProductService) {}
+  constructor(
+    private loteService: LoteService,
+    private ventasService: VentasService,
+    private productService: ProductService,
+    private authService: AuthDirectService
+  ) {}
+
+  get puedeGestionarPago(): boolean {
+    return this.authService.isAdmin();
+  }
 
   ngOnInit(): void {
     this.cargarCobros();
@@ -907,17 +916,19 @@ export class VentasAnimalesWidgetComponent implements OnInit, OnDestroy {
           cantidad: body.cantidad,
           precioUnit: body.precioUnit,
           total: body.total
-        }, estadoCobro);
+        }, estadoCobro, estadoCobro === 'PAGADO'
+          ? { registrado: true, fechaPago: body.fecha }
+          : { registrado: true });
         const qtyPrev = Number(lote?.quantity ?? 0);
         const qtyVend = cantidadNum;
         const restantes = Math.max(0, qtyPrev - qtyVend);
         const nombreLote = this.loteLabelFrom(lote);
         if (restantes <= 0 && estadoCobro === 'POR_COBRAR') {
-          alert(`Venta guardada (id=${id}). El lote ${nombreLote} llegó a 0 y pasó al Histórico. El cobro sigue por pagar y no entra a las estadísticas hasta que lo registres.`);
+          alert(`Venta guardada (id=${id}). El lote ${nombreLote} llegó a 0 y pasó al Histórico. Quedó por cobrar y no entra a las estadísticas hasta marcarla como pagada.`);
         } else if (restantes <= 0) {
           alert(`Venta guardada (id=${id}). El lote ${nombreLote} llegó a 0 y pasó al Histórico.`);
         } else if (estadoCobro === 'POR_COBRAR') {
-          alert(`Venta guardada (id=${id}). Quedó por pagar y no suma en las estadísticas.`);
+          alert(`Venta guardada (id=${id}). Quedó por cobrar y no suma en las estadísticas.`);
         } else {
           alert(`Venta de animales guardada (id=${id})`);
         }
@@ -1144,7 +1155,7 @@ export class VentasAnimalesWidgetComponent implements OnInit, OnDestroy {
   }
 
   cobroAlGuardar: 'PAGADO' | 'POR_COBRAR' = 'PAGADO';
-  cobroModal: { venta: any; editar: boolean; porPagar: boolean; pagador: string; fecha: string } | null = null;
+  cobroModal: { venta: any; pagador: string; fecha: string } | null = null;
   private readonly cobroStorageKey = 'ventas_animales_estado_pago';
   private cobrosMap: Record<string, { estado: string; fechaPago?: string; pagador?: string; registrado?: boolean }> = {};
   private readonly donutC = 2 * Math.PI * 48;
@@ -1220,8 +1231,17 @@ export class VentasAnimalesWidgetComponent implements OnInit, OnDestroy {
     return rec?.estado === 'POR_COBRAR';
   }
 
-  pagoRegistradoDe(v: any): boolean {
-    return !!this.leerCobro(v)?.registrado;
+  etiquetaEstadoPago(v: any): string {
+    return this.esPorPagar(v) ? 'Por cobrar' : 'Pagado';
+  }
+
+  detallePago(v: any): string {
+    const pagador = (this.leerCobro(v)?.pagador || '').trim();
+    const fecha = this.fechaPagoDe(v);
+    if (pagador && fecha) return `${pagador} • ${fecha}`;
+    if (pagador) return pagador;
+    if (fecha) return fecha;
+    return '';
   }
 
   pagadorDe(v: any): string {
@@ -1318,12 +1338,11 @@ export class VentasAnimalesWidgetComponent implements OnInit, OnDestroy {
     return out.sort((a, b) => b.efectivo - a.efectivo);
   }
 
-  abrirCobro(v: any, editar: boolean): void {
+  abrirEstadoPago(v: any): void {
+    if (!this.puedeGestionarPago || !this.esPorPagar(v)) return;
     const rec = this.leerCobro(v);
     this.cobroModal = {
       venta: v,
-      editar,
-      porPagar: editar ? this.esPorPagar(v) : false,
       pagador: rec?.pagador || '',
       fecha: rec?.fechaPago || VentasAnimalesWidgetComponent.hoyISO()
     };
@@ -1332,14 +1351,9 @@ export class VentasAnimalesWidgetComponent implements OnInit, OnDestroy {
   confirmarCobro(): void {
     const modal = this.cobroModal;
     if (!modal) return;
-    if (modal.editar && modal.porPagar) {
-      this.guardarCobroRegistro(modal.venta, 'POR_COBRAR', { registrado: true });
-      this.cobroModal = null;
-      return;
-    }
     const pagador = (modal.pagador || '').trim();
     if (!pagador || !modal.fecha) {
-      alert('Indica quién paga y cuándo paga');
+      alert('Indica quién paga y la fecha de pago');
       return;
     }
     this.guardarCobroRegistro(modal.venta, 'PAGADO', {

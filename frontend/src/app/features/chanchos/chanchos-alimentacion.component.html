@@ -91,7 +91,13 @@
               <span class="text-gray-600 font-medium">Morbilidad</span>
               <span class="text-gray-900 font-bold">{{ calcularMorbilidadActual(lote) }}</span>
             </div>
-            <ng-container *ngIf="getEstadisticasLote(lote).tieneDatos && getEstadisticasLote(lote).mortalidadTotal > 0">
+            <ng-container *ngIf="getEstadisticasLote(lote).vendidosTotal > 0">
+              <div class="info-item flex items-center justify-between">
+                <span class="text-gray-600 font-medium">Vendidos</span>
+                <span class="text-violet-700 font-bold">{{ getEstadisticasLote(lote).vendidosTotal }}</span>
+              </div>
+            </ng-container>
+            <ng-container *ngIf="getEstadisticasLote(lote).mortalidadTotal > 0">
               <div class="info-item flex items-center justify-between">
                 <span class="text-gray-600 font-medium">Mortalidad</span>
                 <span class="text-red-600 font-bold">{{ getEstadisticasLote(lote).mortalidadTotal }}</span>

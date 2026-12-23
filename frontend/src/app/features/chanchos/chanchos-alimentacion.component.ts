@@ -11,6 +11,9 @@ import { Lote } from '../lotes/interfaces/lote.interface';
 import { ProductService } from '../../shared/services/product.service';
 import { InventarioService } from '../pollos/services/inventario.service';
 import { InventarioEntradasService } from '../../shared/services/inventario-entradas.service';
+import { MortalidadBackendService } from '../../shared/services/mortalidad-backend.service';
+import { VentasService } from '../../shared/services/ventas.service';
+import { catchError, firstValueFrom, of } from 'rxjs';
 
 // Interface completa para el registro de alimentación
 interface RegistroAlimentacionCompleto {
@@ -140,6 +143,7 @@ export class ChanchosAlimentacionComponent implements OnInit {
     chanchosRegistrados: number;
     chanchosVivos: number;
     mortalidadTotal: number;
+    vendidosTotal: number;
     porcentajeMortalidad: number;
     tieneDatos: boolean;
   }> = new Map();
@@ -235,7 +239,9 @@ export class ChanchosAlimentacionComponent implements OnInit {
     private inventarioService: InventarioService,
     private router: Router,
     private alimentacionService: AlimentacionService,
-    private invEntradasService: InventarioEntradasService
+    private invEntradasService: InventarioEntradasService,
+    private mortalidadService: MortalidadBackendService,
+    private ventasService: VentasService
   ) {
     this.user = this.authService.currentUserValue;
   }
@@ -361,6 +367,7 @@ export class ChanchosAlimentacionComponent implements OnInit {
     chanchosRegistrados: number;
     chanchosVivos: number;
     mortalidadTotal: number;
+    vendidosTotal: number;
     porcentajeMortalidad: number;
     tieneDatos: boolean;
   } {
@@ -368,13 +375,14 @@ export class ChanchosAlimentacionComponent implements OnInit {
       return this.estadisticasLotes.get(String(lote.id))!;
     }
     const chanchosRegistrados = lote.quantityOriginal || lote.quantity || 0;
-    const chanchosVivos = lote.quantity || 0;
-    const mortalidadTotal = lote.quantityOriginal ? Math.max(0, chanchosRegistrados - chanchosVivos) : 0;
-    const porcentajeMortalidad = chanchosRegistrados > 0 ? (mortalidadTotal / chanchosRegistrados) * 100 : 0;
-    const tieneDatos = !!lote.quantityOriginal;
-    const info = { chanchosRegistrados, chanchosVivos, mortalidadTotal, porcentajeMortalidad, tieneDatos };
-    if (lote.id) this.estadisticasLotes.set(String(lote.id), info);
-    return info;
+    return {
+      chanchosRegistrados,
+      chanchosVivos: lote.quantity || 0,
+      mortalidadTotal: 0,
+      vendidosTotal: 0,
+      porcentajeMortalidad: 0,
+      tieneDatos: !!lote.quantityOriginal
+    };
   }
 
   calcularMorbilidadActual(lote: Lote): number {
@@ -736,9 +744,48 @@ export class ChanchosAlimentacionComponent implements OnInit {
       
       console.log('🐷 Lotes de chanchos cargados:', this.lotesChanchos.length);
       console.log('✅ Lotes activos:', this.lotesActivos.length);
+
+      await this.cargarEstadisticasLotes();
     } catch (error) {
       console.error('❌ Error al cargar lotes de chanchos:', error);
     }
+  }
+
+  /**
+   * Mortalidad y ventas reales por lote (no inferir bajas como muertes).
+   */
+  private async cargarEstadisticasLotes(): Promise<void> {
+    const promesas = this.lotesActivos.map(async (lote) => {
+      if (!lote.id) return;
+      const loteId = String(lote.id);
+      const adquiridos = Number(lote.quantityOriginal ?? lote.quantity ?? 0);
+
+      const ventas = await firstValueFrom(
+        this.ventasService.listarVentasAnimalesPorLoteEmitidas(loteId).pipe(catchError(() => of([] as any[])))
+      );
+      let vendidos = (ventas || []).reduce((sum, v) => sum + Number(v?.cantidad ?? 0), 0);
+      vendidos = Math.max(0, Math.min(vendidos, adquiridos));
+
+      const muertosRaw = await firstValueFrom(
+        this.mortalidadService.contarMuertesPorLote(loteId).pipe(catchError(() => of(0)))
+      );
+      const maxMuertos = Math.max(0, adquiridos - vendidos);
+      const mortalidadTotal = Math.max(0, Math.min(Number(muertosRaw || 0), maxMuertos));
+
+      const chanchosVivos = Number(lote.quantity || 0);
+      const porcentajeMortalidad = adquiridos > 0 ? (mortalidadTotal / adquiridos) * 100 : 0;
+
+      this.estadisticasLotes.set(loteId, {
+        chanchosRegistrados: adquiridos,
+        chanchosVivos,
+        mortalidadTotal,
+        vendidosTotal: vendidos,
+        porcentajeMortalidad,
+        tieneDatos: !!lote.quantityOriginal
+      });
+    });
+
+    await Promise.all(promesas);
   }
 
   /**
