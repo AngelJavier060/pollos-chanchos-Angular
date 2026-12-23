@@ -41,16 +41,7 @@ export class ChanchosPesoComponent implements OnInit {
   selected: CerdoArete | null = null;
   filtro: FiltroCerdo = 'Todos';
   loteFiltro = '';
-  mostrarNuevo = false;
   paso: PasoPeso = 'ficha';
-
-  nuevo = {
-    loteId: '',
-    codigo: '',
-    sexo: 'Sin especificar',
-    estado: 'Activo',
-    pesoMetaKg: 100
-  };
 
   ptCm = 100;
   lcCm = 105;
@@ -83,12 +74,12 @@ export class ChanchosPesoComponent implements OnInit {
     });
   }
 
-  get lotesPendientes(): LotePesoResumen[] {
-    return this.lotes.filter(lote => lote.fichasCreadas < lote.fichasObjetivo);
+  get lotesOperativos(): LotePesoResumen[] {
+    return this.lotes.filter(lote => (lote.quantity ?? 0) > 0);
   }
 
-  get loteNuevo(): LotePesoResumen | undefined {
-    return this.lotes.find(lote => lote.id === this.nuevo.loteId);
+  get lotesPendientes(): LotePesoResumen[] {
+    return this.lotesOperativos.filter(lote => lote.fichasCreadas < lote.fichasObjetivo);
   }
 
   get controles(): ControlPesoCerdo[] {
@@ -263,8 +254,8 @@ export class ChanchosPesoComponent implements OnInit {
     this.pesoCerdoService.getLotes().subscribe({
       next: (lotes) => {
         this.lotes = lotes;
-        if (!this.nuevo.loteId && lotes.length) {
-          this.nuevo.loteId = lotes[0].id;
+        if (this.loteFiltro && !lotes.some(l => l.id === this.loteFiltro)) {
+          this.loteFiltro = '';
         }
         this.pesoCerdoService.getCerdos().subscribe({
           next: (cerdos) => {
@@ -312,31 +303,11 @@ export class ChanchosPesoComponent implements OnInit {
     this.error = '';
     this.pesoCerdoService.generarFichas(lote.id).subscribe({
       next: (result) => {
-        this.mensaje = `Se crearon ${result?.creados || 0} fichas para el lote ${lote.codigo || lote.name}.`;
+        this.mensaje = `Se crearon ${result?.creados || 0} aretes para ${this.formatLoteEtiqueta(lote)}.`;
         this.saving = false;
         this.cargarTodo(false);
       },
       error: (err) => this.fallar(err, 'No se pudieron generar las fichas del lote.')
-    });
-  }
-
-  guardarNuevo(): void {
-    if (!this.nuevo.loteId) {
-      this.error = 'Seleccione un lote.';
-      return;
-    }
-    this.saving = true;
-    this.error = '';
-    this.pesoCerdoService.crearCerdo(this.nuevo).subscribe({
-      next: (cerdo) => {
-        this.mostrarNuevo = false;
-        this.nuevo.codigo = '';
-        this.saving = false;
-        this.mensaje = `Ficha ${cerdo.codigo} guardada.`;
-        this.selected = cerdo;
-        this.cargarTodo(true);
-      },
-      error: (err) => this.fallar(err, 'No se pudo guardar la ficha.')
     });
   }
 
@@ -588,6 +559,21 @@ export class ChanchosPesoComponent implements OnInit {
         this.lotes = lotes;
       }
     });
+  }
+
+  formatLoteEtiqueta(lote: { codigo?: string; name?: string } | null | undefined): string {
+    const code = String(lote?.codigo || '').trim();
+    const digits = code.replace(/\D/g, '');
+    if (digits) {
+      const tail = digits.length > 3 ? digits.slice(-3) : digits;
+      return `Lote${tail.padStart(3, '0')}`;
+    }
+    const name = String(lote?.name || '').trim();
+    return name || 'Lote';
+  }
+
+  etiquetaLoteCerdo(cerdo: CerdoArete | null | undefined): string {
+    return this.formatLoteEtiqueta({ codigo: cerdo?.loteCodigo, name: cerdo?.loteNombre });
   }
 
   private fallar(err: any, fallback: string): void {

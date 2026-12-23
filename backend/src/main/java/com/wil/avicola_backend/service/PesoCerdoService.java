@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -38,16 +39,18 @@ public class PesoCerdoService {
         List<Lote> lotes = new ArrayList<>();
         loteRepository.findAll().forEach(lotes::add);
         return lotes.stream()
-            .filter(this::esLoteChanchos)
+            .filter(this::esLoteChanchosActivo)
             .sorted(Comparator.comparing(lote -> lote.getCodigo() == null ? "" : lote.getCodigo()))
             .map(this::toLoteResumen)
             .collect(Collectors.toList());
     }
 
     public List<Map<String, Object>> listarCerdos() {
+        Set<String> lotesActivos = idsLotesChanchosActivos();
         List<CerdoArete> cerdos = cerdoRepository.findAllByOrderByCodigoAsc();
         Map<Long, List<ControlPesoCerdo>> controlesPorCerdo = cargarControles(cerdos);
         return cerdos.stream()
+            .filter(cerdo -> lotesActivos.contains(cerdo.getLoteId()))
             .map(cerdo -> toCerdoDto(cerdo, controlesPorCerdo.getOrDefault(cerdo.getId(), List.of()), false))
             .collect(Collectors.toList());
     }
@@ -114,6 +117,9 @@ public class PesoCerdoService {
     @Transactional
     public Map<String, Object> generarFichasDeLote(String loteId) {
         Lote lote = obtenerLoteChanchos(loteId);
+        if (lote.getQuantity() == null || lote.getQuantity() <= 0) {
+            throw new IllegalArgumentException("El lote ya está cerrado o vendido. No se pueden crear aretes.");
+        }
         int objetivo = cantidadObjetivo(lote);
         List<CerdoArete> existentes = cerdoRepository.findByLoteIdOrderByNumeroEnLoteAsc(loteId);
         int creados = 0;
@@ -297,6 +303,19 @@ public class PesoCerdoService {
         }
         String n = nombre.toLowerCase();
         return n.contains("chancho") || n.contains("cerdo") || n.contains("porc");
+    }
+
+    private boolean esLoteChanchosActivo(Lote lote) {
+        return esLoteChanchos(lote) && lote.getQuantity() != null && lote.getQuantity() > 0;
+    }
+
+    private Set<String> idsLotesChanchosActivos() {
+        List<Lote> lotes = new ArrayList<>();
+        loteRepository.findAll().forEach(lotes::add);
+        return lotes.stream()
+            .filter(this::esLoteChanchosActivo)
+            .map(Lote::getId)
+            .collect(Collectors.toSet());
     }
 
     private int cantidadObjetivo(Lote lote) {

@@ -26,12 +26,6 @@
         <span class="material-symbols-outlined text-pp-title-md text-light-primary" aria-hidden="true">tune</span>
         <span class="font-mono text-pp-mono-sm text-light-on-surface">Factor activo: {{ factor | number:'1.1-1' }}</span>
       </div>
-      <button type="button"
-              (click)="mostrarNuevo = !mostrarNuevo"
-              class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm min-h-10 rounded bg-light-primary text-light-on-primary font-body text-pp-label-lg">
-        <span class="material-symbols-outlined text-pp-title-md" aria-hidden="true">add_circle</span>
-        Nuevo cerdo
-      </button>
     </div>
   </section>
 
@@ -46,12 +40,12 @@
     <section *ngIf="lotesPendientes.length" class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
       <div>
         <h2 class="font-headline text-pp-title-lg text-light-on-surface">Fichas pendientes por lote</h2>
-        <p class="font-body text-pp-body-md text-light-on-surface-variant">Los lotes ya existen. Aquí se crean los aretes individuales sin volver a cargar raza, fecha ni cantidad.</p>
+        <p class="font-body text-pp-body-md text-light-on-surface-variant">Los animales se registran en Lotes. Aquí solo generas los aretes del lote activo para pesarlos.</p>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
         <article *ngFor="let lote of lotesPendientes" class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-gutter-sm">
           <div>
-            <p class="font-mono text-pp-mono-md text-light-primary">{{ lote.codigo || 'Sin código' }} · {{ lote.name }}</p>
+            <p class="font-mono text-pp-mono-md text-light-primary">{{ formatLoteEtiqueta(lote) }}</p>
             <p class="font-body text-pp-label-md text-light-on-surface-variant">{{ lote.fichasCreadas }} de {{ lote.fichasObjetivo }} fichas · {{ lote.raza }}</p>
           </div>
           <button type="button"
@@ -62,54 +56,6 @@
           </button>
         </article>
       </div>
-    </section>
-
-    <section *ngIf="mostrarNuevo" class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
-      <div class="flex items-center justify-between gap-gutter-sm border-b border-light-outline-variant pb-gutter-sm">
-        <h2 class="font-headline text-pp-title-lg text-light-on-surface">Nueva ficha de cerdo</h2>
-        <button type="button" (click)="mostrarNuevo = false" class="w-8 h-8 rounded border border-light-outline-variant inline-flex items-center justify-center">
-          <span class="material-symbols-outlined text-pp-title-md">close</span>
-        </button>
-      </div>
-      <form class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md" (ngSubmit)="guardarNuevo()">
-        <label class="flex flex-col gap-gutter-xs">
-          <span class="font-body text-pp-label-md text-light-on-surface">Lote</span>
-          <select [(ngModel)]="nuevo.loteId" name="loteId" class="rounded bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-pp-body-md">
-            <option *ngFor="let lote of lotes" [value]="lote.id">{{ lote.codigo }} · {{ lote.name }}</option>
-          </select>
-        </label>
-        <label class="flex flex-col gap-gutter-xs">
-          <span class="font-body text-pp-label-md text-light-on-surface">Arete / Código</span>
-          <input [(ngModel)]="nuevo.codigo" name="codigo" type="text" placeholder="Se genera si lo dejas vacío" class="rounded bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs font-mono text-pp-mono-md">
-        </label>
-        <label class="flex flex-col gap-gutter-xs">
-          <span class="font-body text-pp-label-md text-light-on-surface">Sexo</span>
-          <select [(ngModel)]="nuevo.sexo" name="sexo" class="rounded bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-pp-body-md">
-            <option>Macho</option>
-            <option>Hembra</option>
-            <option>Sin especificar</option>
-          </select>
-        </label>
-        <label class="flex flex-col gap-gutter-xs">
-          <span class="font-body text-pp-label-md text-light-on-surface">Estado</span>
-          <select [(ngModel)]="nuevo.estado" name="estado" class="rounded bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-pp-body-md">
-            <option>Activo</option>
-            <option>Vendido</option>
-            <option>Muerto</option>
-          </select>
-        </label>
-        <div class="sm:col-span-2 p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant">
-          <p class="font-body text-pp-label-md text-light-on-surface-variant">Datos tomados del lote</p>
-          <p class="font-body text-pp-body-md text-light-on-surface">{{ loteNuevo?.raza || 'Sin raza' }} · Nac./Compra: {{ loteNuevo?.birthdate || 'Sin fecha' }}</p>
-        </div>
-        <label class="flex flex-col gap-gutter-xs">
-          <span class="font-body text-pp-label-md text-light-on-surface">Peso meta venta (kg)</span>
-          <input [(ngModel)]="nuevo.pesoMetaKg" name="pesoMetaKg" type="number" min="20" max="200" class="rounded bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs font-mono text-pp-mono-md">
-        </label>
-        <div class="flex items-end">
-          <button type="submit" [disabled]="saving" class="w-full px-gutter-md py-gutter-sm min-h-10 rounded bg-light-primary text-light-on-primary font-body text-pp-label-lg">Guardar ficha</button>
-        </div>
-      </form>
     </section>
 
     <div *ngIf="!cerdos.length" class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg">
@@ -126,7 +72,7 @@
 
           <select [(ngModel)]="loteFiltro" class="rounded bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-pp-body-md">
             <option value="">Todos los lotes</option>
-            <option *ngFor="let lote of lotes" [value]="lote.id">{{ lote.codigo }} · {{ lote.name }}</option>
+            <option *ngFor="let lote of lotesOperativos" [value]="lote.id">{{ formatLoteEtiqueta(lote) }}</option>
           </select>
 
           <div class="flex flex-wrap gap-gutter-xs">
@@ -148,7 +94,7 @@
                   <span *ngIf="cerdo.alerta" class="px-gutter-xs py-0.5 rounded bg-light-error-container text-light-on-error-container font-body text-pp-label-sm">Baja ganancia</span>
                   <span *ngIf="!cerdo.alerta" class="font-body text-pp-label-sm text-light-on-surface-variant">{{ cerdo.estado }}</span>
                 </div>
-                <span class="font-body text-pp-label-md text-light-on-surface-variant">{{ cerdo.loteCodigo }} · {{ cerdo.raza }}</span>
+                <span class="font-body text-pp-label-md text-light-on-surface-variant">{{ etiquetaLoteCerdo(cerdo) }} · {{ cerdo.raza }}</span>
               </div>
               <div class="flex flex-col items-end">
                 <span class="font-mono text-pp-mono-md font-semibold text-light-on-surface tabular-nums">{{ cerdo.ultimoPeso != null ? (cerdo.ultimoPeso | number:'1.1-1') + ' kg' : 'Sin peso' }}</span>
@@ -179,7 +125,7 @@
               <div class="flex items-center gap-gutter-sm flex-wrap">
                 <h2 class="font-headline text-pp-headline-lg text-light-on-surface">{{ selected.codigo }}</h2>
                 <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container border border-light-secondary font-body text-pp-label-md">{{ selected.estado }}</span>
-                <span class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container text-light-on-surface border border-light-outline-variant font-mono text-pp-mono-sm">{{ selected.loteCodigo }} · {{ selected.loteNombre }}</span>
+                <span class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container text-light-on-surface border border-light-outline-variant font-mono text-pp-mono-sm">{{ etiquetaLoteCerdo(selected) }}</span>
               </div>
               <p class="font-body text-pp-body-md text-light-on-surface-variant">{{ selected.raza }} · {{ selected.sexo }} · Nac./Compra: {{ selected.birthdate || 'Sin fecha' }}</p>
               <div class="flex flex-wrap gap-gutter-xs pt-gutter-xs">
@@ -508,7 +454,7 @@
         <article class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
           <div class="flex flex-wrap items-center justify-between gap-gutter-md border-b border-light-outline-variant pb-gutter-md">
             <div>
-              <h2 class="font-headline text-pp-title-lg text-light-on-surface">Registro del lote {{ selected.loteCodigo }}</h2>
+              <h2 class="font-headline text-pp-title-lg text-light-on-surface">Registro del lote {{ etiquetaLoteCerdo(selected) }}</h2>
               <p class="font-body text-pp-body-md text-light-on-surface-variant">Pesos ya guardados de los animales de este lote.</p>
             </div>
             <div class="flex flex-wrap items-center gap-gutter-lg">
