@@ -42,6 +42,8 @@ export class ChanchosPesoComponent implements OnInit {
   selected: CerdoArete | null = null;
   filtro: FiltroCerdo = 'Todos';
   loteFiltro = '';
+  busquedaPadron = '';
+  filtroSexoPadron: '' | 'Macho' | 'Hembra' = '';
   paso: PasoPeso = 'ficha';
   mostrarRegistrarId = false;
   editandoArete = false;
@@ -74,14 +76,79 @@ export class ChanchosPesoComponent implements OnInit {
       if (this.loteFiltro && cerdo.loteId !== this.loteFiltro) {
         return false;
       }
-      if (this.filtro === 'Todos') {
-        return true;
+      if (this.filtroSexoPadron && cerdo.sexo !== this.filtroSexoPadron) {
+        return false;
       }
-      if (this.filtro === 'Alerta') {
-        return !!cerdo.alerta;
+      if (this.filtro !== 'Todos') {
+        if (this.filtro === 'Alerta' && !cerdo.alerta) {
+          return false;
+        }
+        if (this.filtro !== 'Alerta' && cerdo.estado !== this.filtro) {
+          return false;
+        }
       }
-      return cerdo.estado === this.filtro;
+      return this.coincideBusquedaPadron(cerdo);
     });
+  }
+
+  get resumenPadronFiltrado(): { machos: number; hembras: number; otros: number } {
+    const lista = this.cerdosFiltrados;
+    return {
+      machos: lista.filter(c => c.sexo === 'Macho').length,
+      hembras: lista.filter(c => c.sexo === 'Hembra').length,
+      otros: lista.filter(c => c.sexo !== 'Macho' && c.sexo !== 'Hembra').length
+    };
+  }
+
+  get padronConFiltrosActivos(): boolean {
+    return !!(this.busquedaPadron.trim() || this.filtroSexoPadron || this.loteFiltro || this.filtro !== 'Todos');
+  }
+
+  setFiltroSexoPadron(sexo: '' | 'Macho' | 'Hembra'): void {
+    this.filtroSexoPadron = sexo;
+    this.ajustarSeleccionTrasFiltro();
+  }
+
+  limpiarFiltrosPadron(): void {
+    this.busquedaPadron = '';
+    this.filtroSexoPadron = '';
+    this.loteFiltro = '';
+    this.filtro = 'Todos';
+    this.ajustarSeleccionTrasFiltro();
+  }
+
+  private ajustarSeleccionTrasFiltro(): void {
+    if (this.selected && this.cerdosFiltrados.some(c => c.id === this.selected?.id)) {
+      return;
+    }
+    const primero = this.cerdosFiltrados[0];
+    if (primero) {
+      this.seleccionar(primero.id);
+    } else {
+      this.selected = null;
+    }
+  }
+
+  private coincideBusquedaPadron(cerdo: CerdoArete): boolean {
+    const q = (this.busquedaPadron || '').trim().toLowerCase();
+    if (!q) {
+      return true;
+    }
+    const haystack = [
+      cerdo.codigo,
+      cerdo.sexo,
+      cerdo.estado,
+      cerdo.raza,
+      cerdo.loteCodigo,
+      cerdo.loteNombre,
+      this.etiquetaLoteCerdo(cerdo),
+      this.formatLoteEtiqueta({ codigo: cerdo.loteCodigo, name: cerdo.loteNombre })
+    ]
+      .filter((v): v is string => !!v && String(v).trim().length > 0)
+      .join(' ')
+      .toLowerCase();
+    const partes = q.split(/\s+/).filter(Boolean);
+    return partes.every(parte => haystack.includes(parte));
   }
 
   get lotesOperativos(): LotePesoResumen[] {
@@ -302,12 +369,15 @@ export class ChanchosPesoComponent implements OnInit {
 
   setFiltro(filtro: FiltroCerdo): void {
     this.filtro = filtro;
-    if (this.selected && !this.cerdosFiltrados.some(cerdo => cerdo.id === this.selected?.id)) {
-      const primero = this.cerdosFiltrados[0];
-      if (primero) {
-        this.seleccionar(primero.id);
-      }
-    }
+    this.ajustarSeleccionTrasFiltro();
+  }
+
+  onBusquedaPadronChange(): void {
+    this.ajustarSeleccionTrasFiltro();
+  }
+
+  onLoteFiltroPadronChange(): void {
+    this.ajustarSeleccionTrasFiltro();
   }
 
   abrirCalculadora(): void {
@@ -638,6 +708,37 @@ export class ChanchosPesoComponent implements OnInit {
     this.editandoArete = false;
     this.areteEdit = '';
     this.sexoEdit = 'Sin especificar';
+  }
+
+  eliminarDelPadron(cerdo: CerdoArete, event: Event): void {
+    event.stopPropagation();
+    event.preventDefault();
+    let mensajeConfirm = `¿Eliminar «${cerdo.codigo}» del padrón de peso?\n\nLibera cupo en el lote para volver a registrar manualmente.`;
+    if (cerdo.ultimoPeso != null || (cerdo.controles && cerdo.controles.length > 0)) {
+      mensajeConfirm += '\n\nTambién se borrarán sus controles de peso guardados.';
+    }
+    mensajeConfirm += '\n\nEsta acción no se puede deshacer.';
+    if (!confirm(mensajeConfirm)) {
+      return;
+    }
+    this.saving = true;
+    this.error = '';
+    this.pesoCerdoService.eliminarCerdo(cerdo.id).subscribe({
+      next: () => {
+        this.saving = false;
+        this.mensaje = `«${cerdo.codigo}» eliminado del padrón.`;
+        if (this.selected?.id === cerdo.id) {
+          this.selected = null;
+          this.editandoArete = false;
+        }
+        this.cargarTodo(false);
+      },
+      error: (err) => {
+        const msg = mensajeErrorHttp(err, 'No se pudo eliminar del padrón.');
+        console.warn('[Peso] No se eliminó del padrón:', msg);
+        this.fallar(err, 'No se pudo eliminar del padrón.');
+      }
+    });
   }
 
   guardarArete(): void {

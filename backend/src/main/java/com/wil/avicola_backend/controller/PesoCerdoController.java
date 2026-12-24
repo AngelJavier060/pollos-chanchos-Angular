@@ -5,6 +5,7 @@ import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -54,12 +55,49 @@ public class PesoCerdoController {
         }
     }
 
+    /** Ruta fija (sin {id} en el path) para evitar 404 con backends o proxies antiguos. */
+    @PostMapping("/eliminar")
+    public ResponseEntity<Map<String, Object>> eliminarCerdoPorId(@RequestBody Map<String, Object> body) {
+        Object rawId = body != null ? body.get("id") : null;
+        if (rawId == null) {
+            return error("Indique el id del animal a eliminar.", HttpStatus.BAD_REQUEST);
+        }
+        try {
+            Long id = Long.valueOf(String.valueOf(rawId));
+            return eliminarCerdoInterno(id);
+        } catch (NumberFormatException e) {
+            return error("Id de animal inválido.", HttpStatus.BAD_REQUEST);
+        }
+    }
+
     @PutMapping("/{id}")
     public ResponseEntity<Map<String, Object>> actualizarCerdo(@PathVariable Long id, @RequestBody CerdoAreteRequestDto request) {
         try {
             return ok(pesoCerdoService.actualizarCerdo(id, request));
         } catch (IllegalArgumentException e) {
             return error(e.getMessage(), HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Map<String, Object>> eliminarCerdo(@PathVariable Long id) {
+        return eliminarCerdoInterno(id);
+    }
+
+    /** Misma operación que DELETE; útil si el proxy o un JAR antiguo no expone DELETE. */
+    @PostMapping("/{id}/eliminar")
+    public ResponseEntity<Map<String, Object>> eliminarCerdoPost(@PathVariable Long id) {
+        return eliminarCerdoInterno(id);
+    }
+
+    private ResponseEntity<Map<String, Object>> eliminarCerdoInterno(Long id) {
+        try {
+            pesoCerdoService.eliminarCerdo(id);
+            Map<String, Object> data = new HashMap<>();
+            data.put("id", id);
+            return ok(data);
+        } catch (IllegalArgumentException e) {
+            return error(e.getMessage(), HttpStatus.NOT_FOUND);
         }
     }
 

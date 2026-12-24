@@ -1,6 +1,6 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, map, mergeMap, of, throwError } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 
 export interface LotePesoResumen {
@@ -78,6 +78,27 @@ export class PesoCerdoService {
 
   actualizarCerdo(id: number, payload: Partial<CerdoArete>): Observable<CerdoArete> {
     return this.http.put<any>(`${this.apiUrl}/${id}`, payload).pipe(map(res => res?.data));
+  }
+
+  eliminarCerdo(id: number): Observable<void> {
+    return this.http.put<any>(`${this.apiUrl}/${id}`, { eliminar: true }).pipe(
+      mergeMap(res => {
+        if (res?.data?.eliminado === true) {
+          return of(undefined);
+        }
+        return throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 422,
+              statusText: 'Eliminación no aplicada',
+              error: {
+                message:
+                  'El backend en el puerto 8088 no tiene la opción de eliminar (código antiguo). Cierre ese proceso, abra una terminal en la carpeta backend y ejecute: mvn spring-boot:run. Después recargue esta página.'
+              }
+            })
+        );
+      })
+    );
   }
 
   agregarControl(id: number, payload: { fecha: string; perimetroCm: number; largoCm: number; observaciones?: string; factor?: number; formula?: string }): Observable<CerdoArete> {

@@ -97,6 +97,14 @@ public class PesoCerdoService {
 
     @Transactional
     public Map<String, Object> actualizarCerdo(Long id, CerdoAreteRequestDto request) {
+        if (request != null && Boolean.TRUE.equals(request.getEliminar())) {
+            eliminarCerdo(id);
+            Map<String, Object> result = new HashMap<>();
+            result.put("id", id);
+            result.put("eliminado", true);
+            return result;
+        }
+
         CerdoArete cerdo = cerdoRepository.findById(id)
             .orElseThrow(() -> new IllegalArgumentException("No se encontró el cerdo."));
 
@@ -124,6 +132,14 @@ public class PesoCerdoService {
 
         CerdoArete guardado = cerdoRepository.save(cerdo);
         return toCerdoDto(guardado, controlRepository.findByCerdoIdOrderByFechaAscIdAsc(id), true);
+    }
+
+    @Transactional
+    public void eliminarCerdo(Long id) {
+        CerdoArete cerdo = cerdoRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("No se encontró el animal en el padrón."));
+        controlRepository.deleteByCerdoId(cerdo.getId());
+        cerdoRepository.delete(cerdo);
     }
 
     @Transactional

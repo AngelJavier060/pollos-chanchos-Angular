@@ -2,6 +2,131 @@
   max-width: none;
 }
 
+/* Padrón lateral: más aire y filas legibles */
+.peso-page .padron-panel {
+  padding: 1.25rem 1.125rem;
+  gap: 1.125rem;
+}
+
+.peso-page .padron-panel > label,
+.peso-page .padron-panel > .flex.flex-col {
+  padding-left: 0.125rem;
+  padding-right: 0.125rem;
+}
+
+.peso-page .padron-filtros-chips {
+  padding: 0.35rem 0.25rem;
+}
+
+.peso-page .padron-panel button.w-full {
+  padding-top: 0.65rem;
+  padding-bottom: 0.65rem;
+}
+
+.peso-page .padron-list {
+  gap: 0.75rem;
+  padding: 0.25rem 0.125rem 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.peso-page .padron-item {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid #C6C6C9;
+  background: #F3F2EF;
+  overflow: hidden;
+  min-height: 5.75rem;
+}
+
+.peso-page .padron-item--selected {
+  border-color: #0037B0;
+  background: #E8E8EC;
+  box-shadow: 0 0 0 1px rgba(0, 55, 176, 0.15);
+}
+
+.peso-page .padron-item-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.875rem 1rem;
+  text-align: left;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.peso-page .padron-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem 0.75rem;
+}
+
+.peso-page .padron-item-codigo {
+  letter-spacing: 0.02em;
+  word-break: break-word;
+}
+
+.peso-page .padron-item-meta {
+  margin: 0;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.peso-page .padron-item-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding-top: 0.125rem;
+}
+
+.peso-page .padron-item-delete {
+  flex-shrink: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.25rem;
+  padding: 0.75rem 0.5rem;
+  border: none;
+  border-left: 1px solid #C6C6C9;
+  background: transparent;
+  color: #BA1A1A;
+  cursor: pointer;
+}
+
+.peso-page .padron-item-delete:hover:not(:disabled) {
+  background: rgba(186, 26, 26, 0.08);
+}
+
+.peso-page .padron-item-delete:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+:host-context(.dark-mode) .peso-page .padron-item {
+  border-color: #5C5D5E;
+  background: #2B2B2A;
+}
+
+:host-context(.dark-mode) .peso-page .padron-item--selected {
+  border-color: #B7C4FF;
+  background: #343533;
+}
+
+:host-context(.dark-mode) .peso-page .padron-item-delete {
+  border-left-color: #5C5D5E;
+}
+
 .peso-unidad-kg {
   font-weight: 600;
   color: #1B1C1A;
