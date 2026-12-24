@@ -66,6 +66,9 @@ export class ChanchosPesoComponent implements OnInit {
   fechaControl = this.hoy();
   observaciones = '';
 
+  editingControlId: number | null = null;
+  controlEditModel = { fecha: '', perimetroCm: 0, largoCm: 0, observaciones: '' };
+
   constructor(private pesoCerdoService: PesoCerdoService) {}
 
   ngOnInit(): void {
@@ -386,6 +389,7 @@ export class ChanchosPesoComponent implements OnInit {
 
   seleccionar(id: number): void {
     this.editandoArete = false;
+    this.editingControlId = null;
     this.pesoCerdoService.getCerdo(id).subscribe({
       next: (cerdo) => {
         this.selected = cerdo;
@@ -519,6 +523,76 @@ export class ChanchosPesoComponent implements OnInit {
         this.refrescarLista();
       },
       error: (err) => this.fallar(err, 'No se pudo guardar el control de peso.')
+    });
+  }
+
+  iniciarEdicionControl(control: ControlPesoCerdo): void {
+    this.editingControlId = control.id;
+    this.controlEditModel = {
+      fecha: control.fecha,
+      perimetroCm: control.perimetroCm,
+      largoCm: control.largoCm,
+      observaciones: control.observaciones || ''
+    };
+  }
+
+  cancelarEdicionControl(): void {
+    this.editingControlId = null;
+  }
+
+  guardarEdicionControl(): void {
+    if (!this.selected || this.editingControlId == null) {
+      return;
+    }
+    if (this.controlEditModel.perimetroCm <= 0) {
+      this.error = 'El perímetro debe ser mayor que cero.';
+      return;
+    }
+    this.saving = true;
+    this.error = '';
+    this.pesoCerdoService.actualizarControl(this.selected.id, this.editingControlId, {
+      fecha: this.controlEditModel.fecha,
+      perimetroCm: Math.round(this.controlEditModel.perimetroCm),
+      largoCm: Math.round(this.controlEditModel.largoCm),
+      observaciones: this.controlEditModel.observaciones,
+      factor: this.factor,
+      formula: this.formula
+    }).subscribe({
+      next: (cerdo) => {
+        this.selected = cerdo;
+        this.editingControlId = null;
+        this.saving = false;
+        this.mensaje = `Peso actualizado (${cerdo.codigo}).`;
+        this.refrescarLista();
+      },
+      error: (err) => this.fallar(err, 'No se pudo actualizar el registro de peso.')
+    });
+  }
+
+  eliminarControlPeso(control: ControlPesoCerdo): void {
+    if (!this.selected) {
+      return;
+    }
+    const msg = `¿Eliminar el peso del ${control.fecha} (${control.pesoKg} kg)?`;
+    if (!confirm(msg)) {
+      return;
+    }
+    this.saving = true;
+    this.error = '';
+    this.pesoCerdoService.eliminarControl(this.selected.id, control.id).subscribe({
+      next: (cerdo) => {
+        if (this.editingControlId === control.id) {
+          this.editingControlId = null;
+        }
+        this.selected = cerdo;
+        this.saving = false;
+        this.mensaje = `Registro de peso eliminado (${cerdo.codigo}).`;
+        this.refrescarLista();
+      },
+      error: (err) => {
+        this.saving = false;
+        alert(mensajeErrorHttp(err, 'No se pudo eliminar el registro de peso.'));
+      }
     });
   }
 

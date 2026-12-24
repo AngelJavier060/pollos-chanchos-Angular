@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable, map, mergeMap, of, throwError } from 'rxjs';
+import { Observable, catchError, map, mergeMap, of, throwError } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 
 export interface LotePesoResumen {
@@ -103,5 +103,26 @@ export class PesoCerdoService {
 
   agregarControl(id: number, payload: { fecha: string; perimetroCm: number; largoCm: number; observaciones?: string; factor?: number; formula?: string }): Observable<CerdoArete> {
     return this.http.post<any>(`${this.apiUrl}/${id}/controles`, payload).pipe(map(res => res?.data));
+  }
+
+  actualizarControl(
+    cerdoId: number,
+    controlId: number,
+    payload: { fecha: string; perimetroCm: number; largoCm: number; observaciones?: string; factor?: number; formula?: string }
+  ): Observable<CerdoArete> {
+    return this.http.put<any>(`${this.apiUrl}/${cerdoId}/controles/${controlId}`, payload).pipe(map(res => res?.data));
+  }
+
+  eliminarControl(cerdoId: number, controlId: number): Observable<CerdoArete> {
+    const url = `${this.apiUrl}/${cerdoId}/controles/${controlId}`;
+    return this.http.delete<any>(url).pipe(
+      map(res => res?.data),
+      catchError(err => {
+        if (err?.status !== 404 && err?.status !== 405) {
+          return throwError(() => err);
+        }
+        return this.http.post<any>(`${url}/eliminar`, {}).pipe(map(res => res?.data));
+      })
+    );
   }
 }

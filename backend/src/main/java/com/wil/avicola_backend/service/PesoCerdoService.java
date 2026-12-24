@@ -183,6 +183,55 @@ public class PesoCerdoService {
         return obtenerCerdo(cerdoId);
     }
 
+    @Transactional
+    public Map<String, Object> actualizarControl(Long cerdoId, Long controlId, ControlPesoCerdoRequestDto request) {
+        CerdoArete cerdo = cerdoRepository.findById(cerdoId)
+            .orElseThrow(() -> new IllegalArgumentException("No se encontró el cerdo."));
+        ControlPesoCerdo control = controlRepository.findById(controlId)
+            .orElseThrow(() -> new IllegalArgumentException("No se encontró el registro de peso."));
+        if (!cerdo.getId().equals(control.getCerdoId())) {
+            throw new IllegalArgumentException("El control no pertenece a este animal.");
+        }
+        aplicarDatosControl(control, request);
+        controlRepository.save(control);
+        return obtenerCerdo(cerdo.getId());
+    }
+
+    @Transactional
+    public Map<String, Object> eliminarControl(Long cerdoId, Long controlId) {
+        CerdoArete cerdo = cerdoRepository.findById(cerdoId)
+            .orElseThrow(() -> new IllegalArgumentException("No se encontró el cerdo."));
+        ControlPesoCerdo control = controlRepository.findById(controlId)
+            .orElseThrow(() -> new IllegalArgumentException("No se encontró el registro de peso."));
+        if (!cerdo.getId().equals(control.getCerdoId())) {
+            throw new IllegalArgumentException("El control no pertenece a este animal.");
+        }
+        controlRepository.delete(control);
+        return obtenerCerdo(cerdo.getId());
+    }
+
+    private void aplicarDatosControl(ControlPesoCerdo control, ControlPesoCerdoRequestDto request) {
+        boolean soloPerimetro = request.getFormula() != null && request.getFormula().equalsIgnoreCase("girth");
+        if (request.getPerimetroCm() == null || request.getPerimetroCm() <= 0) {
+            throw new IllegalArgumentException("El perímetro debe ser mayor a 0.");
+        }
+        if (!soloPerimetro && (request.getLargoCm() == null || request.getLargoCm() <= 0)) {
+            throw new IllegalArgumentException("El perímetro y el largo deben ser mayores a 0.");
+        }
+        double largoCm = request.getLargoCm() == null ? 0.0 : request.getLargoCm();
+        double factor = request.getFactor() == null || request.getFactor() <= 0 ? FACTOR : request.getFactor();
+        if (request.getFecha() != null) {
+            control.setFecha(request.getFecha());
+        }
+        control.setPerimetroCm(request.getPerimetroCm());
+        control.setLargoCm(largoCm);
+        control.setPesoKg(calcularPeso(request.getPerimetroCm(), largoCm, factor, request.getFormula()));
+        if (request.getObservaciones() != null) {
+            String obs = request.getObservaciones().isBlank() ? "Control mensual" : request.getObservaciones().trim();
+            control.setObservaciones(obs);
+        }
+    }
+
     public static double calcularPeso(double perimetroCm, double largoCm) {
         return calcularPeso(perimetroCm, largoCm, FACTOR, "both");
     }

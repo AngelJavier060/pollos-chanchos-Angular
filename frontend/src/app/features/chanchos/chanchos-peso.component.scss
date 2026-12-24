@@ -141,6 +141,27 @@
   background: #313130;
 }
 
+.peso-page .control-peso-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 8px;
+  border: 1px solid #c6c6c9;
+  background: #f3f2ef;
+  cursor: pointer;
+}
+
+.peso-page .control-peso-action--delete {
+  color: #ba1a1a;
+}
+
+.peso-page .control-peso-action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .peso-unidad-kg {
   font-weight: 600;
   color: #1B1C1A;

@@ -119,6 +119,40 @@ public class PesoCerdoController {
         }
     }
 
+    @PutMapping("/{cerdoId}/controles/{controlId}")
+    public ResponseEntity<Map<String, Object>> actualizarControl(
+            @PathVariable Long cerdoId,
+            @PathVariable Long controlId,
+            @RequestBody ControlPesoCerdoRequestDto request) {
+        try {
+            return ok(pesoCerdoService.actualizarControl(cerdoId, controlId, request));
+        } catch (IllegalArgumentException e) {
+            return error(e.getMessage(), HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    @DeleteMapping("/{cerdoId}/controles/{controlId}")
+    public ResponseEntity<Map<String, Object>> eliminarControl(
+            @PathVariable Long cerdoId,
+            @PathVariable Long controlId) {
+        return eliminarControlInterno(cerdoId, controlId);
+    }
+
+    @PostMapping("/{cerdoId}/controles/{controlId}/eliminar")
+    public ResponseEntity<Map<String, Object>> eliminarControlPost(
+            @PathVariable Long cerdoId,
+            @PathVariable Long controlId) {
+        return eliminarControlInterno(cerdoId, controlId);
+    }
+
+    private ResponseEntity<Map<String, Object>> eliminarControlInterno(Long cerdoId, Long controlId) {
+        try {
+            return ok(pesoCerdoService.eliminarControl(cerdoId, controlId));
+        } catch (IllegalArgumentException e) {
+            return error(e.getMessage(), HttpStatus.BAD_REQUEST);
+        }
+    }
+
     private ResponseEntity<Map<String, Object>> ok(Object data) {
         Map<String, Object> response = new HashMap<>();
         response.put("success", true);

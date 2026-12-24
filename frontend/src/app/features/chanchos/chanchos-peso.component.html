@@ -440,24 +440,59 @@
                   <th class="py-gutter-sm px-gutter-md font-body text-pp-label-md w-[12%]">Largo</th>
                   <th class="py-gutter-sm px-gutter-md font-body text-pp-label-md w-[22%]">Peso calc.</th>
                   <th class="py-gutter-sm px-gutter-md font-body text-pp-label-md w-[14%]">Ganancia</th>
-                  <th class="py-gutter-sm px-gutter-md font-body text-pp-label-md w-[22%]">Observaciones</th>
+                  <th class="py-gutter-sm px-gutter-md font-body text-pp-label-md w-[18%]">Observaciones</th>
+                  <th class="py-gutter-sm px-gutter-md font-body text-pp-label-md w-[12%] text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-light-outline-variant font-mono text-pp-mono-md">
                 <tr *ngIf="!controles.length">
-                  <td colspan="6" class="py-gutter-md px-gutter-md font-body text-pp-body-md text-light-on-surface-variant">Aún no hay pesos de este arete. Pulsa Registrar peso para medir.</td>
+                  <td colspan="7" class="py-gutter-md px-gutter-md font-body text-pp-body-md text-light-on-surface-variant">Aún no hay pesos de este arete. Pulsa Registrar peso para medir.</td>
                 </tr>
                 <tr *ngFor="let controlItem of controles.slice().reverse(); let i = index" class="hover:bg-light-surface-container-low">
-                  <td class="py-gutter-md px-gutter-md text-light-on-surface tabular-nums">{{ controlItem.fecha }}</td>
-                  <td class="py-gutter-md px-gutter-md text-light-primary tabular-nums">{{ controlItem.perimetroCm }} cm</td>
-                  <td class="py-gutter-md px-gutter-md text-light-secondary tabular-nums">{{ controlItem.largoCm }} cm</td>
-                  <td class="py-gutter-md px-gutter-md tabular-nums">
-                    <div class="peso-unidad-kg">{{ formatKg(controlItem.pesoKg) }}</div>
-                    <div class="peso-unidad-lb">{{ formatLb(controlItem.pesoKg) }}</div>
-                    <div class="peso-unidad-ton">{{ formatTon(controlItem.pesoKg) }}</div>
-                  </td>
-                  <td class="py-gutter-md px-gutter-md text-light-on-surface-variant tabular-nums">{{ gananciaControl(i) }}</td>
-                  <td class="py-gutter-md px-gutter-md font-body text-pp-body-md text-light-on-surface-variant">{{ controlItem.observaciones || '—' }}</td>
+                  <ng-container *ngIf="editingControlId !== controlItem.id; else editarControlFila">
+                    <td class="py-gutter-md px-gutter-md text-light-on-surface tabular-nums">{{ controlItem.fecha }}</td>
+                    <td class="py-gutter-md px-gutter-md text-light-primary tabular-nums">{{ controlItem.perimetroCm }} cm</td>
+                    <td class="py-gutter-md px-gutter-md text-light-secondary tabular-nums">{{ controlItem.largoCm }} cm</td>
+                    <td class="py-gutter-md px-gutter-md tabular-nums">
+                      <div class="peso-unidad-kg">{{ formatKg(controlItem.pesoKg) }}</div>
+                      <div class="peso-unidad-lb">{{ formatLb(controlItem.pesoKg) }}</div>
+                      <div class="peso-unidad-ton">{{ formatTon(controlItem.pesoKg) }}</div>
+                    </td>
+                    <td class="py-gutter-md px-gutter-md text-light-on-surface-variant tabular-nums">{{ gananciaControl(i) }}</td>
+                    <td class="py-gutter-md px-gutter-md font-body text-pp-body-md text-light-on-surface-variant">{{ controlItem.observaciones || '—' }}</td>
+                    <td class="py-gutter-md px-gutter-md text-right">
+                      <div class="inline-flex items-center gap-1">
+                        <button type="button" [disabled]="saving" (click)="iniciarEdicionControl(controlItem)" class="control-peso-action control-peso-action--edit" title="Editar registro">
+                          <span class="material-symbols-outlined text-pp-title-md" aria-hidden="true">edit</span>
+                        </button>
+                        <button type="button" [disabled]="saving" (click)="eliminarControlPeso(controlItem)" class="control-peso-action control-peso-action--delete" title="Eliminar registro">
+                          <span class="material-symbols-outlined text-pp-title-md" aria-hidden="true">delete</span>
+                        </button>
+                      </div>
+                    </td>
+                  </ng-container>
+                  <ng-template #editarControlFila>
+                    <td class="py-gutter-sm px-gutter-sm">
+                      <input type="date" [(ngModel)]="controlEditModel.fecha" class="w-full rounded border border-light-outline-variant px-2 py-1 font-mono text-pp-mono-sm">
+                    </td>
+                    <td class="py-gutter-sm px-gutter-sm">
+                      <input type="number" [(ngModel)]="controlEditModel.perimetroCm" min="1" class="w-full rounded border border-light-outline-variant px-2 py-1 font-mono text-pp-mono-sm">
+                    </td>
+                    <td class="py-gutter-sm px-gutter-sm">
+                      <input type="number" [(ngModel)]="controlEditModel.largoCm" min="0" class="w-full rounded border border-light-outline-variant px-2 py-1 font-mono text-pp-mono-sm">
+                    </td>
+                    <td class="py-gutter-sm px-gutter-sm text-light-on-surface-variant font-body text-pp-label-sm">Se recalcula al guardar</td>
+                    <td class="py-gutter-sm px-gutter-sm text-light-on-surface-variant">—</td>
+                    <td class="py-gutter-sm px-gutter-sm">
+                      <input type="text" [(ngModel)]="controlEditModel.observaciones" class="w-full rounded border border-light-outline-variant px-2 py-1 font-body text-pp-body-sm">
+                    </td>
+                    <td class="py-gutter-sm px-gutter-sm text-right">
+                      <div class="inline-flex flex-col gap-1 items-end">
+                        <button type="button" [disabled]="saving" (click)="guardarEdicionControl()" class="px-2 py-1 rounded bg-light-primary text-light-on-primary font-body text-pp-label-sm">Guardar</button>
+                        <button type="button" (click)="cancelarEdicionControl()" class="px-2 py-1 rounded border border-light-outline-variant font-body text-pp-label-sm">Cancelar</button>
+                      </div>
+                    </td>
+                  </ng-template>
                 </tr>
               </tbody>
             </table>
@@ -670,56 +705,6 @@
           </div>
         </div>
 
-        <article class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
-          <div class="flex flex-wrap items-center justify-between gap-gutter-md border-b border-light-outline-variant pb-gutter-md">
-            <div>
-              <h2 class="font-headline text-pp-title-lg text-light-on-surface">Registro del lote {{ etiquetaLoteCerdo(selected) }}</h2>
-              <p class="font-body text-pp-body-md text-light-on-surface-variant">Pesos ya guardados de los animales de este lote.</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-gutter-lg">
-              <div>
-                <p class="font-body text-pp-label-sm text-light-on-surface-variant">Animales</p>
-                <p class="font-mono text-pp-mono-lg text-light-on-surface tabular-nums">{{ resumenLoteSeleccionado.animales }}</p>
-              </div>
-              <div>
-                <p class="font-body text-pp-label-sm text-light-on-surface-variant">Peso promedio</p>
-                <p class="font-mono text-pp-mono-lg text-light-primary tabular-nums">{{ formatKg(resumenLoteSeleccionado.promedio) }}</p>
-                <p class="font-mono text-pp-mono-sm text-light-on-surface-variant">{{ formatLb(resumenLoteSeleccionado.promedio) }} · {{ formatTon(resumenLoteSeleccionado.promedio) }}</p>
-              </div>
-              <div>
-                <p class="font-body text-pp-label-sm text-light-on-surface-variant">Peso total lote</p>
-                <p class="font-mono text-pp-mono-lg text-light-on-surface tabular-nums">{{ formatKg(resumenLoteSeleccionado.total) }}</p>
-                <p class="font-mono text-pp-mono-sm text-light-on-surface-variant">{{ formatLb(resumenLoteSeleccionado.total) }} · {{ formatTon(resumenLoteSeleccionado.total) }}</p>
-              </div>
-            </div>
-          </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
-              <thead>
-                <tr class="border-b border-light-outline-variant text-light-on-surface-variant">
-                  <th class="py-gutter-sm px-gutter-sm font-body text-pp-label-md">Arete</th>
-                  <th class="py-gutter-sm px-gutter-sm font-body text-pp-label-md">Perímetro</th>
-                  <th class="py-gutter-sm px-gutter-sm font-body text-pp-label-md">Largo</th>
-                  <th class="py-gutter-sm px-gutter-sm font-body text-pp-label-md">Peso vivo</th>
-                  <th class="py-gutter-sm px-gutter-sm font-body text-pp-label-md">Canal (~74%)</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-light-outline-variant font-mono text-pp-mono-md">
-                <tr *ngFor="let cerdo of cerdosDelLotePesados" class="hover:bg-light-surface-container-low">
-                  <td class="py-gutter-sm px-gutter-sm text-light-on-surface">{{ cerdo.codigo }}</td>
-                  <td class="py-gutter-sm px-gutter-sm text-light-primary tabular-nums">{{ cerdo.ultimoPt }} cm</td>
-                  <td class="py-gutter-sm px-gutter-sm text-light-secondary tabular-nums">{{ cerdo.ultimoLargo }} cm</td>
-                  <td class="py-gutter-sm px-gutter-sm font-semibold text-light-on-surface tabular-nums">
-                    <div class="peso-unidad-kg">{{ formatKg(cerdo.ultimoPeso || 0) }}</div>
-                    <div class="peso-unidad-lb">{{ formatLb(cerdo.ultimoPeso || 0) }}</div>
-                    <div class="peso-unidad-ton">{{ formatTon(cerdo.ultimoPeso || 0) }}</div>
-                  </td>
-                  <td class="py-gutter-sm px-gutter-sm text-light-on-surface-variant tabular-nums">{{ formatKg((cerdo.ultimoPeso || 0) * 0.74) }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </article>
       </section>
     </div>
   </ng-container>
