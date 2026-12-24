@@ -19,9 +19,11 @@ import com.wil.avicola_backend.dto.ControlPesoCerdoRequestDto;
 import com.wil.avicola_backend.model.CerdoArete;
 import com.wil.avicola_backend.model.ControlPesoCerdo;
 import com.wil.avicola_backend.model.Lote;
+import com.wil.avicola_backend.model.VentaAnimal;
 import com.wil.avicola_backend.repository.CerdoAreteRepository;
 import com.wil.avicola_backend.repository.ControlPesoCerdoRepository;
 import com.wil.avicola_backend.repository.LoteRepository;
+import com.wil.avicola_backend.repository.VentaAnimalRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -33,6 +35,7 @@ public class PesoCerdoService {
 
     private final CerdoAreteRepository cerdoRepository;
     private final ControlPesoCerdoRepository controlRepository;
+    private final VentaAnimalRepository ventaAnimalRepository;
     private final LoteRepository loteRepository;
 
     public List<Map<String, Object>> listarLotes() {
@@ -316,6 +319,60 @@ public class PesoCerdoService {
         lotes.stream().filter(this::esLoteChanchos).forEach(l -> alinearPadronConStockLote(l.getId()));
     }
 
+    /** Recalcula padrón del lote según todas las ventas emitidas (útil al editar ventas). */
+    public void reaplicarPadronConVentasEmitidas(String loteId) {
+        Lote lote = loteRepository.findById(loteId).orElse(null);
+        if (lote == null || !esLoteChanchos(lote)) {
+            return;
+        }
+        for (CerdoArete c : cerdoRepository.findByLoteIdOrderByNumeroEnLoteAsc(loteId)) {
+            if (!"Muerto".equalsIgnoreCase(c.getEstado())) {
+                c.setEstado("Activo");
+                cerdoRepository.save(c);
+            }
+        }
+        List<VentaAnimal> ventas = ventaAnimalRepository.findByLoteIdAndEstado(loteId, VentaAnimal.Estado.EMITIDA);
+        ventas.sort(Comparator.comparing(VentaAnimal::getId, Comparator.nullsLast(Comparator.naturalOrder())));
+        for (VentaAnimal v : ventas) {
+            int cant = 0;
+            if (v.getCantidad() != null) {
+                try {
+                    cant = v.getCantidad().intValueExact();
+                } catch (ArithmeticException ignored) {
+                    cant = v.getCantidad().intValue();
+                }
+            }
+            marcarVendidosPorVenta(loteId, cant, v.getSexo());
+        }
+        alinearPadronConStockLote(loteId);
+    }
+
+    /** Marca como vendidos en el padrón de peso según sexo indicado en la venta. */
+    public void marcarVendidosPorVenta(String loteId, int cantidad, String sexoVenta) {
+        if (cantidad <= 0) {
+            return;
+        }
+        Lote lote = loteRepository.findById(loteId).orElse(null);
+        if (lote == null || !esLoteChanchos(lote)) {
+            return;
+        }
+        String sexo = normalizarSexoVenta(sexoVenta);
+        List<CerdoArete> activos = cerdoRepository.findByLoteIdOrderByNumeroEnLoteAsc(loteId).stream()
+            .filter(c -> "Activo".equalsIgnoreCase(c.getEstado()))
+            .collect(Collectors.toCollection(ArrayList::new));
+        if (sexo != null) {
+            activos = activos.stream()
+                .filter(c -> sexo.equalsIgnoreCase(c.getSexo()))
+                .collect(Collectors.toCollection(ArrayList::new));
+        }
+        int n = Math.min(cantidad, activos.size());
+        for (int i = 0; i < n; i++) {
+            CerdoArete cerdo = activos.get(i);
+            cerdo.setEstado("Vendido");
+            cerdoRepository.save(cerdo);
+        }
+    }
+
     public void alinearPadronConStockLote(String loteId) {
         Lote lote = loteRepository.findById(loteId).orElse(null);
         if (lote == null || !esLoteChanchos(lote)) {
@@ -382,6 +439,20 @@ public class PesoCerdoService {
 
     private String normalizarCodigo(String codigo) {
         return codigo == null ? "" : codigo.trim().toUpperCase();
+    }
+
+    private String normalizarSexoVenta(String sexo) {
+        if (sexo == null || sexo.isBlank()) {
+            return null;
+        }
+        String v = sexo.trim();
+        if (v.equalsIgnoreCase("Macho") || v.equalsIgnoreCase("Chancho")) {
+            return "Macho";
+        }
+        if (v.equalsIgnoreCase("Hembra") || v.equalsIgnoreCase("Chancha")) {
+            return "Hembra";
+        }
+        return null;
     }
 
     private long contarSexoEnLote(String loteId, String sexo, Long excluirCerdoId) {

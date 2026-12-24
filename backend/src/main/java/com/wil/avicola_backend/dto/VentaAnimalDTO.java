@@ -31,4 +31,7 @@ public class VentaAnimalDTO {
 
     private BigDecimal total; // si no viene, se calcula
     private String observaciones;
+
+    /** Macho | Hembra (cerdos); opcional en pollos. */
+    private String sexo;
 }

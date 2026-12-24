@@ -40,12 +40,17 @@ public class VentaAnimalService {
             throw new RequestException("Stock insuficiente en el lote '" + lote.getCodigo() + "'. Disponible: " + lote.getQuantity() + ", solicitado: " + cantidadAnimales);
         }
 
+        String sexoNorm = normalizarSexoVenta(dto.getSexo());
+        validarVentaChanchosSexo(lote, cantidadAnimales, sexoNorm);
+
         // Descontar stock
         int cantidadAnterior = lote.getQuantity();
         int nuevoStock = cantidadAnterior - cantidadAnimales;
         lote.setQuantity(nuevoStock);
+        ajustarConteoSexoLote(lote, cantidadAnimales, sexoNorm);
         actualizarFechaCierreLote(lote, cantidadAnterior);
         loteRepository.save(lote);
+        pesoCerdoService.marcarVendidosPorVenta(lote.getId(), cantidadAnimales, sexoNorm);
         pesoCerdoService.alinearPadronConStockLote(lote.getId());
 
         BigDecimal total = dto.getTotal();
@@ -71,6 +76,7 @@ public class VentaAnimalService {
                 .precioUnit(dto.getPrecioUnit())
                 .total(total)
                 .observaciones(dto.getObservaciones())
+                .sexo(sexoNorm)
                 .vendedor(vendedor)
                 .build();
         return ventaAnimalRepository.save(venta);
@@ -114,47 +120,42 @@ public class VentaAnimalService {
         String loteCodigoNuevo = dto.getLoteCodigo() != null ? dto.getLoteCodigo() : existente.getLoteCodigo();
         Integer cantidadNuevaInt = dto.getCantidad() != null ? toCantidadEntera(dto.getCantidad()) : cantidadAnterior;
 
+        String sexoAnteriorNorm = normalizarSexoVenta(existente.getSexo());
+        String sexoNuevoNorm = dto.getSexo() != null ? normalizarSexoVenta(dto.getSexo()) : sexoAnteriorNorm;
+
         boolean cambioDeLote = (loteIdNuevo != null && !loteIdNuevo.equals(loteIdAnterior)) ||
                                (loteCodigoNuevo != null && loteCodigoAnterior != null && !loteCodigoNuevo.equals(loteCodigoAnterior));
 
-        if (cambioDeLote) {
-            // Reponer al lote anterior y descontar del nuevo
-            Lote loteAnterior = resolveLote(loteIdAnterior, loteCodigoAnterior);
-            int qtyAnteriorLoteAnterior = loteAnterior.getQuantity();
-            loteAnterior.setQuantity(qtyAnteriorLoteAnterior + cantidadAnterior);
-            actualizarFechaCierreLote(loteAnterior, qtyAnteriorLoteAnterior);
-            loteRepository.save(loteAnterior);
+        boolean ajustarPadronAnterior = false;
+        boolean ajustarPadronNuevo = false;
 
-            Lote loteNuevo = resolveLote(loteIdNuevo, loteCodigoNuevo);
-            if (loteNuevo.getQuantity() < cantidadNuevaInt) {
-                throw new RequestException("Stock insuficiente en el lote '" + loteNuevo.getCodigo() + "' para actualizar la venta. Disponible: " + loteNuevo.getQuantity() + ", requerido: " + cantidadNuevaInt);
-            }
-            int qtyAnteriorLoteNuevo = loteNuevo.getQuantity();
-            loteNuevo.setQuantity(qtyAnteriorLoteNuevo - cantidadNuevaInt);
-            actualizarFechaCierreLote(loteNuevo, qtyAnteriorLoteNuevo);
-            loteRepository.save(loteNuevo);
-            pesoCerdoService.alinearPadronConStockLote(loteAnterior.getId());
-            pesoCerdoService.alinearPadronConStockLote(loteNuevo.getId());
-        } else {
-            // Mismo lote: ajustar por diferencia
-            int diff = cantidadNuevaInt - cantidadAnterior;
-            if (diff != 0) {
-                Lote lote = resolveLote(loteIdAnterior, loteCodigoAnterior);
-                if (diff > 0) {
-                    if (lote.getQuantity() < diff) {
-                        throw new RequestException("Stock insuficiente en el lote '" + lote.getCodigo() + "' para aumentar la venta. Disponible: " + lote.getQuantity() + ", requerido: " + diff);
-                    }
-                    int qtyAnterior = lote.getQuantity();
-                    lote.setQuantity(qtyAnterior - diff);
-                    actualizarFechaCierreLote(lote, qtyAnterior);
-                } else {
-                    // diff < 0, devolver stock
-                    int qtyAnterior = lote.getQuantity();
-                    lote.setQuantity(qtyAnterior + Math.abs(diff));
-                    actualizarFechaCierreLote(lote, qtyAnterior);
+        if (existente.getEstado() == VentaAnimal.Estado.EMITIDA) {
+            if (cambioDeLote) {
+                Lote loteAnterior = resolveLote(loteIdAnterior, loteCodigoAnterior);
+                reponerStockYSexo(loteAnterior, cantidadAnterior, sexoAnteriorNorm);
+                loteRepository.save(loteAnterior);
+                ajustarPadronAnterior = true;
+
+                Lote loteNuevo = resolveLote(loteIdNuevo, loteCodigoNuevo);
+                validarVentaChanchosSexo(loteNuevo, cantidadNuevaInt, sexoNuevoNorm);
+                aplicarDescuentoVentaEnLote(loteNuevo, cantidadNuevaInt, sexoNuevoNorm);
+                loteRepository.save(loteNuevo);
+                ajustarPadronNuevo = true;
+            } else {
+                int diffCantidad = cantidadNuevaInt - cantidadAnterior;
+                boolean cambioSexo = sexoNuevoNorm != null && sexoAnteriorNorm != null
+                        && !sexoNuevoNorm.equalsIgnoreCase(sexoAnteriorNorm);
+                boolean cambioCantidad = diffCantidad != 0;
+                if (cambioCantidad || cambioSexo
+                        || (dto.getSexo() != null && !java.util.Objects.equals(sexoNuevoNorm, sexoAnteriorNorm))
+                        || (sexoAnteriorNorm == null && sexoNuevoNorm != null)) {
+                    Lote lote = resolveLote(loteIdAnterior, loteCodigoAnterior);
+                    reponerStockYSexo(lote, cantidadAnterior, sexoAnteriorNorm);
+                    validarVentaChanchosSexo(lote, cantidadNuevaInt, sexoNuevoNorm);
+                    aplicarDescuentoVentaEnLote(lote, cantidadNuevaInt, sexoNuevoNorm);
+                    loteRepository.save(lote);
+                    ajustarPadronNuevo = true;
                 }
-                loteRepository.save(lote);
-                pesoCerdoService.alinearPadronConStockLote(lote.getId());
             }
         }
 
@@ -178,8 +179,19 @@ public class VentaAnimalService {
         if (total != null) existente.setTotal(total);
 
         if (dto.getObservaciones() != null) existente.setObservaciones(dto.getObservaciones());
+        if (esLoteChanchos(loteDestino) && dto.getSexo() != null && !dto.getSexo().isBlank()) {
+            existente.setSexo(sexoNuevoNorm);
+        }
 
-        return ventaAnimalRepository.saveAndFlush(existente);
+        VentaAnimal guardada = ventaAnimalRepository.saveAndFlush(existente);
+        boolean sexoCambioEnRegistro = !java.util.Objects.equals(sexoAnteriorNorm, sexoNuevoNorm);
+        if (ajustarPadronAnterior) {
+            pesoCerdoService.reaplicarPadronConVentasEmitidas(loteIdAnterior);
+        }
+        if (ajustarPadronNuevo || (esLoteChanchos(loteDestino) && sexoCambioEnRegistro && sexoNuevoNorm != null)) {
+            pesoCerdoService.reaplicarPadronConVentasEmitidas(loteIdNuevo);
+        }
+        return guardada;
     }
 
     @Transactional
@@ -191,11 +203,12 @@ public class VentaAnimalService {
         if (venta.getEstado() == VentaAnimal.Estado.EMITIDA) {
             Lote lote = resolveLote(venta.getLoteId(), venta.getLoteCodigo());
             int cant = venta.getCantidad() != null ? toCantidadEntera(venta.getCantidad()) : 0;
-            int qtyAnterior = lote.getQuantity();
-            lote.setQuantity(qtyAnterior + cant);
-            actualizarFechaCierreLote(lote, qtyAnterior);
+            reponerStockYSexo(lote, cant, normalizarSexoVenta(venta.getSexo()));
             loteRepository.save(lote);
-            pesoCerdoService.alinearPadronConStockLote(lote.getId());
+            String loteIdRepo = lote.getId();
+            ventaAnimalRepository.deleteById(id);
+            pesoCerdoService.reaplicarPadronConVentasEmitidas(loteIdRepo);
+            return;
         }
 
         ventaAnimalRepository.deleteById(id);
@@ -210,14 +223,14 @@ public class VentaAnimalService {
             // Reponer stock
             Lote lote = resolveLote(venta.getLoteId(), venta.getLoteCodigo());
             int cant = venta.getCantidad() != null ? toCantidadEntera(venta.getCantidad()) : 0;
-            int qtyAnterior = lote.getQuantity();
-            lote.setQuantity(qtyAnterior + cant);
-            actualizarFechaCierreLote(lote, qtyAnterior);
+            reponerStockYSexo(lote, cant, normalizarSexoVenta(venta.getSexo()));
             loteRepository.save(lote);
-            pesoCerdoService.alinearPadronConStockLote(lote.getId());
+            String loteIdRepo = lote.getId();
 
-            // Marcar como anulada
             venta.setEstado(VentaAnimal.Estado.ANULADA);
+            VentaAnimal guardada = ventaAnimalRepository.saveAndFlush(venta);
+            pesoCerdoService.reaplicarPadronConVentasEmitidas(loteIdRepo);
+            return guardada;
         }
         return ventaAnimalRepository.saveAndFlush(venta);
     }
@@ -251,5 +264,100 @@ public class VentaAnimalService {
         } else if (cantidadAnterior == 0 && cantidadActual > 0) {
             lote.setFechaCierre(null);
         }
+    }
+
+    private void validarVentaChanchosSexo(Lote lote, int cantidad, String sexoNorm) {
+        if (!esLoteChanchos(lote)) {
+            return;
+        }
+        if (sexoNorm == null) {
+            throw new RequestException("Indique si vende Macho (chancho) o Hembra (chancha) para alinear el padrón de peso.");
+        }
+        if (lote.getQuantity() < cantidad) {
+            throw new RequestException("Stock insuficiente en el lote '" + lote.getCodigo() + "'. Disponible: "
+                    + lote.getQuantity() + ", solicitado: " + cantidad);
+        }
+        if (lote.getMaleCount() != null && lote.getFemaleCount() != null) {
+            int dispSexo = "Macho".equals(sexoNorm)
+                    ? Math.max(0, lote.getMaleCount())
+                    : Math.max(0, lote.getFemaleCount());
+            if (cantidad > dispSexo) {
+                throw new RequestException("Solo hay " + dispSexo + " " + (dispSexo == 1 ? "animal" : "animales")
+                        + " disponibles de sexo " + sexoNorm + " en el lote '" + lote.getCodigo() + "'.");
+            }
+        }
+    }
+
+    private void reponerStockYSexo(Lote lote, int cantidad, String sexoNorm) {
+        if (cantidad <= 0) {
+            return;
+        }
+        int qtyAnterior = lote.getQuantity();
+        lote.setQuantity(qtyAnterior + cantidad);
+        reponerConteoSexoLote(lote, cantidad, sexoNorm);
+        actualizarFechaCierreLote(lote, qtyAnterior);
+    }
+
+    private void aplicarDescuentoVentaEnLote(Lote lote, int cantidad, String sexoNorm) {
+        if (lote.getQuantity() < cantidad) {
+            throw new RequestException("Stock insuficiente en el lote '" + lote.getCodigo() + "'. Disponible: "
+                    + lote.getQuantity() + ", solicitado: " + cantidad);
+        }
+        int qtyAnterior = lote.getQuantity();
+        lote.setQuantity(qtyAnterior - cantidad);
+        ajustarConteoSexoLote(lote, cantidad, sexoNorm);
+        actualizarFechaCierreLote(lote, qtyAnterior);
+    }
+
+    private void reponerConteoSexoLote(Lote lote, int cantidad, String sexoNorm) {
+        if (sexoNorm == null || cantidad <= 0) {
+            return;
+        }
+        if ("Macho".equals(sexoNorm) && lote.getMaleCount() != null) {
+            lote.setMaleCount(lote.getMaleCount() + cantidad);
+        } else if ("Hembra".equals(sexoNorm) && lote.getFemaleCount() != null) {
+            lote.setFemaleCount(lote.getFemaleCount() + cantidad);
+        }
+    }
+
+    private void ajustarConteoSexoLote(Lote lote, int cantidad, String sexoNorm) {
+        if (sexoNorm == null || cantidad <= 0) {
+            return;
+        }
+        if ("Macho".equals(sexoNorm) && lote.getMaleCount() != null) {
+            lote.setMaleCount(Math.max(0, lote.getMaleCount() - cantidad));
+        } else if ("Hembra".equals(sexoNorm) && lote.getFemaleCount() != null) {
+            lote.setFemaleCount(Math.max(0, lote.getFemaleCount() - cantidad));
+        }
+    }
+
+    private boolean esLoteChanchos(Lote lote) {
+        if (lote.getRace() == null || lote.getRace().getAnimal() == null) {
+            return false;
+        }
+        Long animalId = lote.getRace().getAnimal().getId();
+        if (animalId != null && animalId == 2L) {
+            return true;
+        }
+        String nombre = lote.getRace().getAnimal().getName();
+        if (nombre == null) {
+            return false;
+        }
+        String n = nombre.toLowerCase();
+        return n.contains("chancho") || n.contains("cerdo") || n.contains("puerco");
+    }
+
+    private String normalizarSexoVenta(String sexo) {
+        if (sexo == null || sexo.isBlank()) {
+            return null;
+        }
+        String v = sexo.trim();
+        if (v.equalsIgnoreCase("Macho") || v.equalsIgnoreCase("Chancho")) {
+            return "Macho";
+        }
+        if (v.equalsIgnoreCase("Hembra") || v.equalsIgnoreCase("Chancha")) {
+            return "Hembra";
+        }
+        return null;
     }
 }

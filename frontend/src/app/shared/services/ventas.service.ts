@@ -25,6 +25,8 @@ export interface VentaAnimalDTO {
   precioUnit: number;
   total?: number;
   observaciones?: string;
+  /** Macho | Hembra (cerdos) */
+  sexo?: string;
 }
 
 @Injectable({ providedIn: 'root' })

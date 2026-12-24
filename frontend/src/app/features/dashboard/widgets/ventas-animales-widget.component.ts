@@ -8,6 +8,7 @@ import { VentasService } from '../../../shared/services/ventas.service';
 import { ProductService } from '../../../shared/services/product.service';
 import { Animal } from '../../../shared/models/product.model';
 import { AuthDirectService } from '../../../core/services/auth-direct.service';
+import { mensajeErrorHttp } from '../../../core/utils/http-error.util';
 
 @Component({
   selector: 'app-ventas-animales-widget',
@@ -164,14 +165,21 @@ import { AuthDirectService } from '../../../core/services/auth-direct.service';
             </span>
           </div>
         </div>
+        <div *ngIf="requiereSexoEnVenta">
+          <label class="block text-sm text-gray-600 mb-1">Sexo (chancho / chancha)</label>
+          <select [(ngModel)]="venta.sexo" (ngModelChange)="recalcularTotal()" class="w-full border rounded px-3 py-2">
+            <option [ngValue]="null">Desplegar para ver machos / hembras disponibles</option>
+            <option value="Macho">{{ etiquetaOpcionSexo('Macho', opcionMachoDisponibleNueva()) }}</option>
+            <option value="Hembra">{{ etiquetaOpcionSexo('Hembra', opcionHembraDisponibleNueva()) }}</option>
+          </select>
+        </div>
         <div>
           <label class="block text-sm text-gray-600 mb-1">Fecha</label>
           <input [(ngModel)]="venta.fecha" type="date" class="w-full border rounded px-3 py-2" />
         </div>
         <div>
           <label class="block text-sm text-gray-600 mb-1">Cantidad</label>
-          <input [(ngModel)]="venta.cantidad" (ngModelChange)="recalcularTotal()" type="number" min="1" class="w-full border rounded px-3 py-2" />
-          <div class="text-xs text-gray-500 mt-1" *ngIf="loteSeleccionado">Stock: {{ loteSeleccionado.quantity }}</div>
+          <input [(ngModel)]="venta.cantidad" (ngModelChange)="recalcularTotal()" type="number" min="1" [max]="maxCantidadVenta" class="w-full border rounded px-3 py-2" />
         </div>
         <div>
           <label class="block text-sm text-gray-600 mb-1">Precio Unit.</label>
@@ -242,6 +250,7 @@ import { AuthDirectService } from '../../../core/services/auth-direct.service';
                 <th class="px-4 py-3">Fecha</th>
                 <th class="px-4 py-3">Lote</th>
                 <th class="px-4 py-3">Animal</th>
+                <th class="px-4 py-3">Sexo</th>
                 <th class="px-4 py-3">Cantidad</th>
                 <th class="px-4 py-3">Observaciones</th>
                 <th class="px-4 py-3">Precio Unit.</th>
@@ -259,8 +268,25 @@ import { AuthDirectService } from '../../../core/services/auth-direct.service';
                   <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold" [ngClass]="animalTagClass(v)">{{ getAnimalNameVenta(v) }}</span>
                 </td>
                 <td class="px-4 py-2">
+                  <ng-container *ngIf="editingIdAnim===v.id; else viewSexoVenta">
+                    <select *ngIf="requiereSexoEnVentaEdit(v); else sexoEditNoAplica"
+                            [(ngModel)]="editAnimModel.sexo"
+                            class="border rounded px-2 py-1 text-xs min-w-[11rem] max-w-[14rem]">
+                      <option [ngValue]="null">Ver machos / hembras disp.</option>
+                      <option value="Macho">{{ etiquetaOpcionSexo('Macho', opcionMachoDisponibleEdit(v)) }}</option>
+                      <option value="Hembra">{{ etiquetaOpcionSexo('Hembra', opcionHembraDisponibleEdit(v)) }}</option>
+                    </select>
+                    <ng-template #sexoEditNoAplica>—</ng-template>
+                  </ng-container>
+                  <ng-template #viewSexoVenta>
+                    <span *ngIf="getSexoVenta(v); else sinSexoVenta" class="text-xs font-medium"
+                          [ngClass]="getSexoVenta(v) === 'Macho' ? 'text-blue-700' : 'text-pink-700'">{{ etiquetaSexoVenta(getSexoVenta(v)) }}</span>
+                    <ng-template #sinSexoVenta>—</ng-template>
+                  </ng-template>
+                </td>
+                <td class="px-4 py-2">
                   <ng-container *ngIf="editingIdAnim===v.id; else viewCantA"> 
-                    <input type="number" [(ngModel)]="editAnimModel.cantidad" min="0" class="w-24 border rounded px-2 py-1" />
+                    <input type="number" [(ngModel)]="editAnimModel.cantidad" min="1" [max]="maxCantidadEdit(v)" class="w-24 border rounded px-2 py-1" />
                   </ng-container>
                   <ng-template #viewCantA>{{ v.cantidad }}</ng-template>
                 </td>
@@ -469,13 +495,14 @@ export class VentasAnimalesWidgetComponent implements OnInit, OnDestroy {
   mostrarFormulario = false;
   // Borrador local de ventas de animales
   borrador: Array<{ loteId: string; loteCodigo?: string; animal: string; fecha: string; cantidad: number; precioUnit: number; total: number; observaciones?: string }>= [];
-  venta: { loteId: string | null; fecha: string; cantidad: number; precioUnit: number; total: number; observaciones?: string } = {
+  venta: { loteId: string | null; fecha: string; cantidad: number; precioUnit: number; total: number; observaciones?: string; sexo?: string | null } = {
     loteId: null,
     fecha: VentasAnimalesWidgetComponent.hoyISO(),
     cantidad: 1,
     precioUnit: 0,
     total: 0,
-    observaciones: ''
+    observaciones: '',
+    sexo: null
   };
 
   especie: 'all' | 'pollos' | 'chanchos' = 'all';
@@ -548,14 +575,107 @@ export class VentasAnimalesWidgetComponent implements OnInit, OnDestroy {
   }
   // Estado y acciones de edición/eliminación (animales)
   editingIdAnim: number | null = null;
-  editAnimModel: { cantidad: number; precioUnit: number; observaciones: string } = { cantidad: 0, precioUnit: 0, observaciones: '' };
+  editAnimModel: { cantidad: number; precioUnit: number; observaciones: string; sexo: string | null } = { cantidad: 0, precioUnit: 0, observaciones: '', sexo: null };
+
+  loteParaVenta(v: any): Lote | null {
+    const idStr = v?.loteId != null ? String(v.loteId) : '';
+    const code = v?.loteCodigo;
+    return this.lotes.find(l => String(l.id) === idStr)
+      || (code ? this.lotes.find(l => String(l.codigo) === String(code)) : undefined)
+      || null;
+  }
+
+  requiereSexoEnVentaEdit(v: any): boolean {
+    const l = this.loteParaVenta(v);
+    if (l) return this.esLoteChancho(l);
+    return this.esChancho(v);
+  }
+
+  conteoSexoDisponibleEdit(v: any): { machos: number; hembras: number } {
+    const l = this.loteParaVenta(v);
+    const cantOriginal = Number(v?.cantidad) || 0;
+    const sexoGuardado = this.getSexoVenta(v);
+    const machos = this.machosEnLote(l) + (sexoGuardado === 'Macho' ? cantOriginal : 0);
+    const hembras = this.hembrasEnLote(l) + (sexoGuardado === 'Hembra' ? cantOriginal : 0);
+    return { machos: Math.max(0, machos), hembras: Math.max(0, hembras) };
+  }
+
+  etiquetaOpcionSexo(sexo: 'Macho' | 'Hembra', disponibles: number): string {
+    const n = Math.max(0, disponibles);
+    const tipo = sexo === 'Macho' ? 'Macho (chancho)' : 'Hembra (chancha)';
+    const suf = n === 1 ? 'disponible' : 'disponibles';
+    return `${tipo}: ${n} ${suf}`;
+  }
+
+  private machosEnLote(l: Lote | null | undefined): number {
+    if (!l) return 0;
+    if (l.maleCount != null) return Math.max(0, l.maleCount);
+    return this.esLoteChancho(l) ? Math.max(0, l.quantity ?? 0) : 0;
+  }
+
+  private hembrasEnLote(l: Lote | null | undefined): number {
+    if (!l) return 0;
+    if (l.femaleCount != null) return Math.max(0, l.femaleCount);
+    return this.esLoteChancho(l) ? Math.max(0, l.quantity ?? 0) : 0;
+  }
+
+  getSexoVenta(v: any): string | null {
+    const s = (v?.sexo ?? '').toString().trim();
+    if (!s) return null;
+    if (s.toLowerCase().startsWith('m') || s.toLowerCase().includes('chancho')) return 'Macho';
+    if (s.toLowerCase().startsWith('h') || s.toLowerCase().includes('chancha')) return 'Hembra';
+    return s;
+  }
+
+  opcionMachoDisponibleNueva(): number {
+    const base = this.machosEnLote(this.loteSeleccionado);
+    const q = Math.max(0, Number(this.venta.cantidad) || 0);
+    if (this.venta.sexo === 'Macho') return Math.max(0, base - q);
+    return base;
+  }
+
+  opcionHembraDisponibleNueva(): number {
+    const base = this.hembrasEnLote(this.loteSeleccionado);
+    const q = Math.max(0, Number(this.venta.cantidad) || 0);
+    if (this.venta.sexo === 'Hembra') return Math.max(0, base - q);
+    return base;
+  }
+
+  opcionMachoDisponibleEdit(v: any): number {
+    const base = this.conteoSexoDisponibleEdit(v).machos;
+    const q = Math.max(0, Number(this.editAnimModel.cantidad) || 0);
+    if (this.editAnimModel.sexo === 'Macho') return Math.max(0, base - q);
+    return base;
+  }
+
+  opcionHembraDisponibleEdit(v: any): number {
+    const base = this.conteoSexoDisponibleEdit(v).hembras;
+    const q = Math.max(0, Number(this.editAnimModel.cantidad) || 0);
+    if (this.editAnimModel.sexo === 'Hembra') return Math.max(0, base - q);
+    return base;
+  }
+
+  maxCantidadEdit(v: any): number {
+    const l = this.loteParaVenta(v);
+    if (!l) return 99999;
+    const cantOriginal = Number(v?.cantidad) || 0;
+    const stockDisp = (l.quantity ?? 0) + cantOriginal;
+    if (!this.requiereSexoEnVentaEdit(v)) return stockDisp;
+    const sexoEdit = this.editAnimModel.sexo;
+    if (!sexoEdit) return stockDisp;
+    const { machos: maleDisp, hembras: femaleDisp } = this.conteoSexoDisponibleEdit(v);
+    if (sexoEdit === 'Macho') return Math.min(stockDisp, maleDisp);
+    if (sexoEdit === 'Hembra') return Math.min(stockDisp, femaleDisp);
+    return stockDisp;
+  }
 
   startEditAnim(v: any): void {
     this.editingIdAnim = v.id;
     this.editAnimModel = {
       cantidad: Number(v.cantidad) || 0,
       precioUnit: Number(v.precioUnit) || 0,
-      observaciones: v.observaciones || ''
+      observaciones: v.observaciones || '',
+      sexo: this.getSexoVenta(v)
     };
   }
 
@@ -567,6 +687,19 @@ export class VentasAnimalesWidgetComponent implements OnInit, OnDestroy {
     if (this.editingIdAnim !== v.id) return;
     const cantidad = Number(this.editAnimModel.cantidad) || 0;
     const precioUnit = Number(this.editAnimModel.precioUnit) || 0;
+    if (cantidad <= 0) {
+      alert('La cantidad debe ser al menos 1');
+      return;
+    }
+    if (this.requiereSexoEnVentaEdit(v) && !this.editAnimModel.sexo) {
+      alert('Seleccione si la venta es chancho (macho) o chancha (hembra)');
+      return;
+    }
+    const maxCant = this.maxCantidadEdit(v);
+    if (cantidad > maxCant) {
+      alert(`No hay suficientes animales disponibles. Máximo permitido: ${maxCant}.`);
+      return;
+    }
     const total = +((cantidad * precioUnit)).toFixed(2);
     const body: any = {
       fecha: this.formatFecha(v.fecha),
@@ -577,16 +710,19 @@ export class VentasAnimalesWidgetComponent implements OnInit, OnDestroy {
       cantidad,
       precioUnit,
       total,
-      observaciones: (this.editAnimModel.observaciones || '').trim() || undefined
+      observaciones: (this.editAnimModel.observaciones || '').trim() || undefined,
+      sexo: this.requiereSexoEnVentaEdit(v) ? (this.editAnimModel.sexo ?? undefined) : undefined
     };
     this.ventasService.actualizarVentaAnimal(v.id, body).subscribe({
-      next: () => {
+      next: (res) => {
+        if (res?.sexo != null) v.sexo = res.sexo;
         this.editingIdAnim = null;
         this.aplicarFiltroVentasAnim();
+        this.cargarLotes();
       },
       error: (err) => {
         console.error('Error al actualizar venta de animales', err);
-        alert('No se pudo actualizar la venta');
+        alert(mensajeErrorHttp(err, 'No se pudo actualizar la venta'));
       }
     });
   }
@@ -865,12 +1001,42 @@ export class VentasAnimalesWidgetComponent implements OnInit, OnDestroy {
   }
 
   onSelectLote(): void {
-    // Hook para reaccionar a cambio de lote (por ahora no precargamos nada)
+    this.venta.sexo = null;
   }
 
   onChangeAnimal(): void {
     // al cambiar animal, limpiamos selección de lote
     this.venta.loteId = null;
+    this.venta.sexo = null;
+  }
+
+  esLoteChancho(l: Lote | null | undefined): boolean {
+    const name = (l?.race?.animal?.name || '').toLowerCase();
+    const id = l?.race?.animal?.id;
+    if (id === 2) return true;
+    return name.includes('chancho') || name.includes('cerdo') || name.includes('puerco');
+  }
+
+  get requiereSexoEnVenta(): boolean {
+    return this.esLoteChancho(this.loteSeleccionado);
+  }
+
+  get maxCantidadVenta(): number {
+    const l = this.loteSeleccionado;
+    if (!l) return 99999;
+    if (this.requiereSexoEnVenta && this.venta.sexo === 'Macho') {
+      return Math.min(l.quantity ?? 0, this.machosEnLote(l));
+    }
+    if (this.requiereSexoEnVenta && this.venta.sexo === 'Hembra') {
+      return Math.min(l.quantity ?? 0, this.hembrasEnLote(l));
+    }
+    return l.quantity ?? 0;
+  }
+
+  etiquetaSexoVenta(sexo?: string | null): string {
+    if (sexo === 'Macho') return 'Chancho (macho)';
+    if (sexo === 'Hembra') return 'Chancha (hembra)';
+    return sexo || '—';
   }
 
   recalcularTotal(): void {
@@ -889,6 +1055,14 @@ export class VentasAnimalesWidgetComponent implements OnInit, OnDestroy {
     const cantidadNum = Number(this.venta.cantidad ?? 0) || 0;
     const precioNum = Number(String(this.venta.precioUnit ?? 0).replace(',', '.')) || 0;
     if (cantidadNum <= 0 || precioNum < 0) { alert('Ingrese cantidad y precio válidos'); return; }
+    if (this.requiereSexoEnVenta && !this.venta.sexo) {
+      alert('Seleccione si vende chancho (macho) o chancha (hembra)');
+      return;
+    }
+    if (cantidadNum > this.maxCantidadVenta) {
+      alert(`La cantidad supera el disponible (${this.maxCantidadVenta})`);
+      return;
+    }
 
     const body = {
       fecha: this.venta.fecha,
@@ -899,7 +1073,8 @@ export class VentasAnimalesWidgetComponent implements OnInit, OnDestroy {
       cantidad: cantidadNum,
       precioUnit: +precioNum.toFixed(2),
       total: +((cantidadNum * precioNum)).toFixed(2),
-      observaciones: (this.venta.observaciones || '').trim() || undefined
+      observaciones: (this.venta.observaciones || '').trim() || undefined,
+      sexo: this.esLoteChancho(lote) ? (this.venta.sexo ?? undefined) : undefined
     };
 
     const estadoCobro = this.cobroAlGuardar;
@@ -944,7 +1119,8 @@ export class VentasAnimalesWidgetComponent implements OnInit, OnDestroy {
           cantidad: 1,
           precioUnit: 0,
           total: 0,
-          observaciones: ''
+          observaciones: '',
+          sexo: null
         };
         this.savingDirect = false;
       },
@@ -1004,7 +1180,8 @@ export class VentasAnimalesWidgetComponent implements OnInit, OnDestroy {
       cantidad: 1,
       precioUnit: 0,
       total: 0,
-      observaciones: ''
+      observaciones: '',
+      sexo: null
     };
   }
 

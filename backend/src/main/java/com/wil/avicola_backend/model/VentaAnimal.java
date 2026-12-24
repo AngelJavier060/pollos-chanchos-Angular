@@ -57,6 +57,10 @@ public class VentaAnimal {
     @Column(name = "animal_name")
     private String animalName;
 
+    /** Para chanchos: Macho o Hembra vendidos (alinea padrón de peso). */
+    @Column(name = "sexo", length = 20)
+    private String sexo;
+
     @NotNull
     @DecimalMin(value = "0.01")
     private BigDecimal cantidad; // número de animales
