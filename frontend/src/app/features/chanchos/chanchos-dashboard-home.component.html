@@ -86,6 +86,79 @@
       </article>
     </section>
 
+    <!-- Referencia de Peso de los Cerdos (datos reales del padrón) -->
+    <section aria-label="Referencia de peso de los cerdos" class="p-gutter-lg rounded bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-gutter-md">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm border-b border-light-outline-variant pb-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-pp-title-lg text-light-primary" aria-hidden="true">monitor_weight</span>
+          <div>
+            <h2 class="font-headline text-pp-title-lg text-light-on-surface">Referencia de Peso de los Cerdos</h2>
+            <p class="font-body text-pp-body-md text-light-on-surface-variant">Último pesaje por arete (PT² × Largo × 69.3)</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-gutter-sm self-start sm:self-auto">
+          <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-variant text-light-primary font-mono text-pp-mono-sm">Factor 69.3 · ±5–10%</span>
+          <a routerLink="../peso" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-light-primary text-light-on-primary font-body text-pp-label-md hover:opacity-95">
+            <span class="material-symbols-outlined text-pp-title-md" aria-hidden="true">straighten</span>
+            Registrar peso
+          </a>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
+        <div class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant">
+          <p class="font-body text-pp-label-md text-light-on-surface-variant">Peso promedio hato</p>
+          <p class="font-mono text-pp-mono-lg text-light-on-surface tabular-nums">
+            {{ referenciaPeso.promedioKg > 0 ? (referenciaPeso.promedioKg | number:'1.1-1') + ' kg' : '—' }}
+          </p>
+        </div>
+        <div class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant">
+          <p class="font-body text-pp-label-md text-light-on-surface-variant">Ganancia diaria</p>
+          <p class="font-mono text-pp-mono-lg tabular-nums" [ngClass]="claseGmd(referenciaPeso.gananciaDiaria)">
+            {{ formatoGmd(referenciaPeso.gananciaDiaria) }}
+          </p>
+        </div>
+        <div class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant">
+          <p class="font-body text-pp-label-md text-light-on-surface-variant">Meta de venta (prom.)</p>
+          <p class="font-mono text-pp-mono-lg text-light-primary tabular-nums">{{ referenciaPeso.metaKg | number:'1.1-1' }} kg</p>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto rounded border border-light-outline-variant">
+        <table class="w-full text-left border-collapse min-w-[36rem]">
+          <thead>
+            <tr class="bg-light-surface-container-low border-b border-light-outline-variant">
+              <th class="px-gutter-sm sm:px-gutter-md py-gutter-sm font-body text-pp-label-md text-light-on-surface-variant whitespace-nowrap">Arete</th>
+              <th class="px-gutter-sm sm:px-gutter-md py-gutter-sm font-body text-pp-label-md text-light-on-surface-variant whitespace-nowrap">Lote</th>
+              <th class="px-gutter-sm sm:px-gutter-md py-gutter-sm font-body text-pp-label-md text-light-on-surface-variant whitespace-nowrap">PT / Largo</th>
+              <th class="px-gutter-sm sm:px-gutter-md py-gutter-sm font-body text-pp-label-md text-light-on-surface-variant text-right whitespace-nowrap">Peso est.</th>
+              <th class="px-gutter-sm sm:px-gutter-md py-gutter-sm font-body text-pp-label-md text-light-on-surface-variant text-right whitespace-nowrap">GMD</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-light-outline-variant font-body text-pp-body-md">
+            <tr *ngIf="!filasReferenciaPeso.length">
+              <td colspan="5" class="px-gutter-md py-gutter-lg text-center text-light-on-surface-variant font-body text-pp-body-md">
+                No hay pesajes registrados en animales activos. Use <a routerLink="../peso" class="text-light-primary underline">Peso de animales</a> para medir.
+              </td>
+            </tr>
+            <tr *ngFor="let f of filasReferenciaPeso" class="hover:bg-light-surface-container-low">
+              <td class="px-gutter-sm sm:px-gutter-md py-gutter-sm font-mono text-pp-mono-md text-light-primary tabular-nums whitespace-nowrap">{{ f.codigo }}</td>
+              <td class="px-gutter-sm sm:px-gutter-md py-gutter-sm text-light-on-surface whitespace-nowrap">{{ f.loteLabel }}</td>
+              <td class="px-gutter-sm sm:px-gutter-md py-gutter-sm font-mono text-pp-mono-sm text-light-on-surface-variant tabular-nums whitespace-nowrap">
+                {{ f.perimetroCm }} / {{ f.largoCm }} cm
+              </td>
+              <td class="px-gutter-sm sm:px-gutter-md py-gutter-sm font-mono text-pp-mono-md text-light-on-surface text-right tabular-nums whitespace-nowrap">
+                {{ f.pesoKg | number:'1.1-1' }} kg
+              </td>
+              <td class="px-gutter-sm sm:px-gutter-md py-gutter-sm font-mono text-pp-mono-sm text-right tabular-nums whitespace-nowrap" [ngClass]="claseGmd(f.gananciaDiaria)">
+                {{ formatoGmd(f.gananciaDiaria) }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <!-- Charts Row -->
     <section aria-label="Distribución del hato" class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md items-stretch">
       <article class="h-full p-gutter-lg rounded bg-light-surface-container-lowest border border-light-outline-variant flex flex-col justify-between gap-gutter-lg">

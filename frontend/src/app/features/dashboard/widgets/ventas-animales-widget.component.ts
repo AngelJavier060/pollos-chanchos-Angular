@@ -281,7 +281,10 @@ import { mensajeErrorHttp } from '../../../core/utils/http-error.util';
                   <ng-template #viewSexoVenta>
                     <span *ngIf="getSexoVenta(v); else sinSexoVenta" class="text-xs font-medium"
                           [ngClass]="getSexoVenta(v) === 'Macho' ? 'text-blue-700' : 'text-pink-700'">{{ etiquetaSexoVenta(getSexoVenta(v)) }}</span>
-                    <ng-template #sinSexoVenta>—</ng-template>
+                    <ng-template #sinSexoVenta>
+                      <span *ngIf="esVentaChancho(v)" class="text-xs text-amber-800 font-medium">Sin registrar · use Editar</span>
+                      <span *ngIf="!esVentaChancho(v)">—</span>
+                    </ng-template>
                   </ng-template>
                 </td>
                 <td class="px-4 py-2">
@@ -586,8 +589,15 @@ export class VentasAnimalesWidgetComponent implements OnInit, OnDestroy {
   }
 
   requiereSexoEnVentaEdit(v: any): boolean {
+    return this.esVentaChancho(v);
+  }
+
+  /** Venta de cerdos/chanchos (padrón por sexo). */
+  esVentaChancho(v: any): boolean {
+    if (!v) return false;
+    if (Number(v.animalId) === 2) return true;
     const l = this.loteParaVenta(v);
-    if (l) return this.esLoteChancho(l);
+    if (l && this.esLoteChancho(l)) return true;
     return this.esChancho(v);
   }
 
@@ -715,7 +725,15 @@ export class VentasAnimalesWidgetComponent implements OnInit, OnDestroy {
     };
     this.ventasService.actualizarVentaAnimal(v.id, body).subscribe({
       next: (res) => {
-        if (res?.sexo != null) v.sexo = res.sexo;
+        if (res?.sexo != null) {
+          v.sexo = res.sexo;
+        } else if (body.sexo) {
+          v.sexo = body.sexo;
+        }
+        v.cantidad = cantidad;
+        v.precioUnit = precioUnit;
+        v.total = total;
+        v.observaciones = body.observaciones;
         this.editingIdAnim = null;
         this.aplicarFiltroVentasAnim();
         this.cargarLotes();
@@ -859,11 +877,9 @@ export class VentasAnimalesWidgetComponent implements OnInit, OnDestroy {
 
   private esChancho(v: any): boolean {
     if (!v) return false;
-    if (v.animalId != null) {
-      // Igual que arriba: si tienes ID fijo para chanchos, puedes verificar aquí
-    }
+    if (Number(v.animalId) === 2) return true;
     const name = (v.animalName || '').toString().toLowerCase();
-    return name.includes('chancho') || name.includes('cerdo') || name.includes('puerco');
+    return name.includes('chancho') || name.includes('cerdo') || name.includes('puerco') || name.includes('porc');
   }
 
   // Solo lo ya cobrado entra a las estadísticas reales

@@ -3,6 +3,16 @@ import { AuthDirectService } from '../../core/services/auth-direct.service';
 import { User } from '../../shared/models/user.model';
 import { LoteService } from '../lotes/services/lote.service';
 import { PlanEjecucionServiceFront, AlertaRapida } from '../../shared/services/plan-ejecucion.service';
+import { CerdoArete, PesoCerdoService } from './services/peso-cerdo.service';
+
+interface FilaReferenciaPeso {
+  codigo: string;
+  loteLabel: string;
+  perimetroCm: number;
+  largoCm: number;
+  pesoKg: number;
+  gananciaDiaria: number | null;
+}
 
 @Component({
   selector: 'app-chanchos-dashboard-home',
@@ -40,12 +50,20 @@ export class ChanchosDashboardHomeComponent implements OnInit {
     muertos: 0
   };
 
-  // Resumen ejecutivo
+  // Resumen ejecutivo (calculado con datos reales)
   resumenEjecutivo = {
-    tendenciaProduccion: 'Positiva',
+    tendenciaProduccion: 'Estable',
     alertasActivas: 0,
-    eficienciaGeneral: 88
+    eficienciaGeneral: 0
   };
+
+  referenciaPeso = {
+    promedioKg: 0,
+    gananciaDiaria: null as number | null,
+    metaKg: 100
+  };
+
+  filasReferenciaPeso: FilaReferenciaPeso[] = [];
 
   // Alertas rápidas próximas
   alertas: AlertaRapida[] = [];
@@ -53,7 +71,8 @@ export class ChanchosDashboardHomeComponent implements OnInit {
   constructor(
     private authService: AuthDirectService,
     private loteService: LoteService,
-    private planEjecucionServiceFront: PlanEjecucionServiceFront
+    private planEjecucionServiceFront: PlanEjecucionServiceFront,
+    private pesoCerdoService: PesoCerdoService
   ) {
     this.user = this.authService.currentUserValue;
   }
@@ -69,7 +88,9 @@ export class ChanchosDashboardHomeComponent implements OnInit {
     this.loading = true;
     try {
       await this.cargarMetricas();
+      await this.cargarReferenciaPeso();
       await this.cargarAlertas();
+      this.actualizarResumenEjecutivo();
     } catch (error) {
       console.error('❌ Error al cargar datos del dashboard:', error);
     } finally {
@@ -83,7 +104,101 @@ export class ChanchosDashboardHomeComponent implements OnInit {
    */
   async cargarAlertas(): Promise<void> {
     this.alertas = [];
-    this.resumenEjecutivo.alertasActivas = 0;
+  }
+
+  async cargarReferenciaPeso(): Promise<void> {
+    try {
+      const cerdos = (await this.pesoCerdoService.getCerdos().toPromise()) || [];
+      const activosConPeso = cerdos.filter(
+        c => c.estado === 'Activo' && c.ultimoPeso != null && c.ultimoPeso > 0
+      );
+
+      this.filasReferenciaPeso = activosConPeso
+        .sort((a, b) => (b.ultimoPeso ?? 0) - (a.ultimoPeso ?? 0))
+        .map(c => this.mapFilaPeso(c));
+
+      if (activosConPeso.length) {
+        const sumPeso = activosConPeso.reduce((acc, c) => acc + (c.ultimoPeso ?? 0), 0);
+        this.referenciaPeso.promedioKg = sumPeso / activosConPeso.length;
+
+        const conGmd = activosConPeso.filter(c => c.gananciaDiaria != null && !Number.isNaN(c.gananciaDiaria));
+        if (conGmd.length) {
+          const sumGmd = conGmd.reduce((acc, c) => acc + (c.gananciaDiaria ?? 0), 0);
+          this.referenciaPeso.gananciaDiaria = sumGmd / conGmd.length;
+        } else {
+          this.referenciaPeso.gananciaDiaria = null;
+        }
+
+        const metas = activosConPeso.map(c => c.pesoMetaKg).filter(m => m > 0);
+        this.referenciaPeso.metaKg = metas.length
+          ? metas.reduce((a, m) => a + m, 0) / metas.length
+          : 100;
+      } else {
+        this.referenciaPeso = { promedioKg: 0, gananciaDiaria: null, metaKg: 100 };
+      }
+
+      this.resumenEjecutivo.alertasActivas = cerdos.filter(c => c.estado === 'Activo' && c.alerta).length;
+    } catch (e) {
+      console.error('❌ Error cargando referencia de peso:', e);
+      this.filasReferenciaPeso = [];
+      this.referenciaPeso = { promedioKg: 0, gananciaDiaria: null, metaKg: 100 };
+    }
+  }
+
+  private mapFilaPeso(c: CerdoArete): FilaReferenciaPeso {
+    const loteLabel = this.etiquetaLote(c.loteCodigo, c.loteNombre);
+    return {
+      codigo: c.codigo,
+      loteLabel,
+      perimetroCm: c.ultimoPt ?? 0,
+      largoCm: c.ultimoLargo ?? 0,
+      pesoKg: c.ultimoPeso ?? 0,
+      gananciaDiaria: c.gananciaDiaria ?? null
+    };
+  }
+
+  private etiquetaLote(codigo?: string, nombre?: string): string {
+    const c = (codigo || '').trim();
+    if (c) {
+      return nombre ? `${c} · ${nombre}` : c;
+    }
+    return nombre || '—';
+  }
+
+  private actualizarResumenEjecutivo(): void {
+    const gmd = this.referenciaPeso.gananciaDiaria;
+    if (gmd == null) {
+      this.resumenEjecutivo.tendenciaProduccion = 'Estable';
+    } else if (gmd >= 0.45) {
+      this.resumenEjecutivo.tendenciaProduccion = 'Positiva';
+    } else if (gmd > 0) {
+      this.resumenEjecutivo.tendenciaProduccion = 'Estable';
+    } else {
+      this.resumenEjecutivo.tendenciaProduccion = 'Negativa';
+    }
+
+    const { adquiridos, actuales, vendidos, muertos } = this.resumenAnimales;
+    const base = adquiridos > 0 ? adquiridos : actuales + vendidos + muertos;
+    this.resumenEjecutivo.eficienciaGeneral = base > 0
+      ? Math.round(((actuales + vendidos) / base) * 100)
+      : 0;
+  }
+
+  formatoGmd(gmd: number | null | undefined): string {
+    if (gmd == null || Number.isNaN(gmd)) {
+      return '—';
+    }
+    return `${gmd >= 0 ? '+' : ''}${gmd.toFixed(2)} kg/d`;
+  }
+
+  claseGmd(gmd: number | null | undefined): string {
+    if (gmd == null || Number.isNaN(gmd)) {
+      return 'text-light-on-surface-variant';
+    }
+    if (gmd < 0.45) {
+      return 'text-warning';
+    }
+    return 'text-success';
   }
 
   /**
@@ -222,7 +337,8 @@ export class ChanchosDashboardHomeComponent implements OnInit {
     switch (this.resumenEjecutivo.tendenciaProduccion) {
       case 'Positiva': return 'text-success';
       case 'Negativa': return 'text-light-error';
-      default: return 'text-warning';
+      case 'Estable': return 'text-warning';
+      default: return 'text-light-on-surface-variant';
     }
   }
 
@@ -233,6 +349,7 @@ export class ChanchosDashboardHomeComponent implements OnInit {
     switch (this.resumenEjecutivo.tendenciaProduccion) {
       case 'Positiva': return 'trending_up';
       case 'Negativa': return 'trending_down';
+      case 'Estable': return 'trending_flat';
       default: return 'trending_flat';
     }
   }
