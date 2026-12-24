@@ -53,9 +53,22 @@ jobs:
           echo "🚀 Starting containers..."
           docker compose up --build -d || { echo "❌ Docker compose failed"; exit 1; }
           
-          # Verificar estado
-          echo "📊 Checking container status..."
-          sleep 10
+          # Verificar estado (Spring Boot puede tardar 1–2 min en arrancar)
+          echo "📊 Waiting for backend health..."
+          ok=0
+          for i in $(seq 1 36); do
+            if curl -sf http://127.0.0.1:8088/health >/dev/null; then
+              echo "✅ Backend healthy after ${i} attempt(s)"
+              ok=1
+              break
+            fi
+            sleep 5
+          done
+          if [ "$ok" -ne 1 ]; then
+            echo "❌ Backend did not become healthy in time"
+            docker compose logs backend --tail 100
+            exit 1
+          fi
           docker compose ps
           
           echo "✅ Deployment completed successfully!"

@@ -4,6 +4,7 @@ import { Observable, catchError, map, throwError } from 'rxjs';
 import { HttpParams } from '@angular/common/http';
 import { Lote } from '../interfaces/lote.interface';
 import { environment } from '../../../../environments/environment';
+import { mensajeErrorHttp } from '../../../core/utils/http-error.util';
 
 @Injectable({
   providedIn: 'root'
@@ -250,18 +251,11 @@ export class LoteService {
       error: error.error
     });
 
-    let errorMessage = 'Ha ocurrido un error en la operación.';
-
-    if (typeof error.error === 'string') {
-      errorMessage = error.error;
-    } else if (error.status === 0) {
-      errorMessage = 'No se pudo conectar al servidor. Verifique su conexión a internet.';
-    } else if (error.status === 500) {
-      errorMessage = 'Error interno del servidor. Por favor, inténtelo más tarde.';
-    } else if (error.error?.message) {
-      errorMessage = error.error.message;
+    if (error.status === 500) {
+      return throwError(() => new Error('Error interno del servidor. Por favor, inténtelo más tarde.'));
     }
 
+    const errorMessage = mensajeErrorHttp(error, 'Ha ocurrido un error en la operación.');
     return throwError(() => new Error(errorMessage));
   }
 

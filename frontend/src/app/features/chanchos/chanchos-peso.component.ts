@@ -1,4 +1,5 @@
 import { Component, OnInit } from '@angular/core';
+import { mensajeErrorHttp } from '../../core/utils/http-error.util';
 import { CerdoArete, ControlPesoCerdo, LotePesoResumen, PesoCerdoService } from './services/peso-cerdo.service';
 
 type FiltroCerdo = 'Todos' | 'Activo' | 'Alerta' | 'Vendido';
@@ -679,7 +680,7 @@ export class ChanchosPesoComponent implements OnInit {
   private fallar(err: any, fallback: string): void {
     this.loading = false;
     this.saving = false;
-    this.error = err?.error?.message || fallback;
+    this.error = mensajeErrorHttp(err, fallback);
   }
 
   private hoy(): string {
