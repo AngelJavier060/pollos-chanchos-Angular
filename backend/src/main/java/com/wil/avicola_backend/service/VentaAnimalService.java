@@ -25,6 +25,7 @@ public class VentaAnimalService {
 
     private final VentaAnimalRepository ventaAnimalRepository;
     private final LoteRepository loteRepository;
+    private final PesoCerdoService pesoCerdoService;
 
     @Transactional
     public VentaAnimal crearVenta(VentaAnimalDTO dto, Usuario vendedor) {
@@ -45,6 +46,7 @@ public class VentaAnimalService {
         lote.setQuantity(nuevoStock);
         actualizarFechaCierreLote(lote, cantidadAnterior);
         loteRepository.save(lote);
+        pesoCerdoService.alinearPadronConStockLote(lote.getId());
 
         BigDecimal total = dto.getTotal();
         if (total == null) {
@@ -131,6 +133,8 @@ public class VentaAnimalService {
             loteNuevo.setQuantity(qtyAnteriorLoteNuevo - cantidadNuevaInt);
             actualizarFechaCierreLote(loteNuevo, qtyAnteriorLoteNuevo);
             loteRepository.save(loteNuevo);
+            pesoCerdoService.alinearPadronConStockLote(loteAnterior.getId());
+            pesoCerdoService.alinearPadronConStockLote(loteNuevo.getId());
         } else {
             // Mismo lote: ajustar por diferencia
             int diff = cantidadNuevaInt - cantidadAnterior;
@@ -150,6 +154,7 @@ public class VentaAnimalService {
                     actualizarFechaCierreLote(lote, qtyAnterior);
                 }
                 loteRepository.save(lote);
+                pesoCerdoService.alinearPadronConStockLote(lote.getId());
             }
         }
 
@@ -190,6 +195,7 @@ public class VentaAnimalService {
             lote.setQuantity(qtyAnterior + cant);
             actualizarFechaCierreLote(lote, qtyAnterior);
             loteRepository.save(lote);
+            pesoCerdoService.alinearPadronConStockLote(lote.getId());
         }
 
         ventaAnimalRepository.deleteById(id);
@@ -208,6 +214,7 @@ public class VentaAnimalService {
             lote.setQuantity(qtyAnterior + cant);
             actualizarFechaCierreLote(lote, qtyAnterior);
             loteRepository.save(lote);
+            pesoCerdoService.alinearPadronConStockLote(lote.getId());
 
             // Marcar como anulada
             venta.setEstado(VentaAnimal.Estado.ANULADA);

@@ -132,7 +132,7 @@
       </div>
     </section>
 
-    <div *ngIf="!cerdos.length" class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+    <div *ngIf="!cerdosPadronActivos.length && !cerdosHistoricoPadron.length" class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
       <p class="font-body text-pp-body-md text-light-on-surface">Todavía no hay animales en el padrón. Registre cada uno con su arete o identificación interna.</p>
       <button type="button" (click)="abrirRegistrarIdentificacion()" class="inline-flex w-fit items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-body text-pp-label-md">
         <span class="material-symbols-outlined text-pp-title-md" aria-hidden="true">edit</span>
@@ -140,12 +140,12 @@
       </button>
     </div>
 
-    <div *ngIf="cerdos.length" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+    <div *ngIf="cerdosPadronActivos.length || cerdosHistoricoPadron.length" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
       <aside class="lg:col-span-4 xl:col-span-3 flex flex-col gap-gutter-md">
         <div class="padron-panel rounded bg-light-surface-container-lowest border border-light-outline-variant flex flex-col">
           <div class="flex items-center justify-between gap-gutter-sm flex-wrap">
             <h2 class="font-headline text-pp-title-lg text-light-on-surface">Padrón de animales</h2>
-            <span class="font-mono text-pp-mono-sm px-gutter-sm py-gutter-xs rounded bg-light-surface-container text-light-on-surface">{{ cerdosFiltrados.length }} / {{ cerdos.length }}</span>
+            <span class="font-mono text-pp-mono-sm px-gutter-sm py-gutter-xs rounded bg-light-surface-container text-light-on-surface">{{ cerdosFiltrados.length }} / {{ cerdosPadronActivos.length }}</span>
           </div>
           <p *ngIf="padronConFiltrosActivos" class="font-body text-pp-label-sm text-light-on-surface-variant">
             {{ resumenPadronFiltrado.machos }} machos · {{ resumenPadronFiltrado.hembras }} hembras
@@ -169,7 +169,6 @@
             <button type="button" (click)="setFiltro('Todos')" class="px-gutter-sm py-gutter-xs rounded-full border font-body text-pp-label-md" [ngClass]="filtro === 'Todos' ? 'bg-light-primary text-light-on-primary border-light-primary' : 'bg-light-surface-container-lowest text-light-on-surface border-light-outline-variant'">Todos</button>
             <button type="button" (click)="setFiltro('Activo')" class="px-gutter-sm py-gutter-xs rounded-full border font-body text-pp-label-md" [ngClass]="filtro === 'Activo' ? 'bg-light-primary text-light-on-primary border-light-primary' : 'bg-light-surface-container-lowest text-light-on-surface border-light-outline-variant'">Activos</button>
             <button type="button" (click)="setFiltro('Alerta')" class="px-gutter-sm py-gutter-xs rounded-full border font-body text-pp-label-md" [ngClass]="filtro === 'Alerta' ? 'bg-light-primary text-light-on-primary border-light-primary' : 'bg-light-surface-container-lowest text-light-on-surface border-light-outline-variant'">Alertas</button>
-            <button type="button" (click)="setFiltro('Vendido')" class="px-gutter-sm py-gutter-xs rounded-full border font-body text-pp-label-md" [ngClass]="filtro === 'Vendido' ? 'bg-light-primary text-light-on-primary border-light-primary' : 'bg-light-surface-container-lowest text-light-on-surface border-light-outline-variant'">Vendidos</button>
           </div>
 
           <div class="flex flex-col gap-gutter-xs">
@@ -205,7 +204,7 @@
 
           <div class="padron-list flex flex-col max-h-[70vh] overflow-y-auto">
             <p *ngIf="!cerdosFiltrados.length" class="font-body text-pp-body-md text-light-on-surface-variant text-center py-gutter-lg px-gutter-md">
-              No hay animales con estos filtros. Pruebe otro lote, «macho», «hembra» o limpie la búsqueda.
+              No hay animales activos con estos filtros. Los vendidos están en el histórico abajo.
             </p>
             <div
                     *ngFor="let cerdo of cerdosFiltrados"
@@ -239,6 +238,47 @@
                 <span class="material-symbols-outlined text-pp-title-md" aria-hidden="true">delete</span>
               </button>
             </div>
+          </div>
+
+          <button *ngIf="cerdosHistoricoPadron.length"
+                  type="button"
+                  (click)="toggleHistoricoPadron()"
+                  class="w-full mt-gutter-xs px-gutter-sm py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container font-body text-pp-label-md text-light-on-surface flex items-center justify-between gap-gutter-sm">
+            <span class="inline-flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-pp-title-md text-light-on-surface-variant" aria-hidden="true">history</span>
+              Histórico (vendidos / baja)
+            </span>
+            <span class="font-mono text-pp-mono-sm tabular-nums">{{ cerdosHistoricoFiltrados.length }}</span>
+          </button>
+
+          <div *ngIf="mostrarHistoricoPadron && cerdosHistoricoPadron.length"
+               class="padron-historico flex flex-col gap-gutter-sm max-h-[40vh] overflow-y-auto border-t border-light-outline-variant pt-gutter-md">
+            <p class="font-body text-pp-label-sm text-light-on-surface-variant px-gutter-xs">
+              Solo consulta. No aparecen en el padrón activo.
+            </p>
+            <div *ngFor="let cerdo of cerdosHistoricoFiltrados"
+                 class="padron-item padron-item--historico"
+                 [class.padron-item--selected]="selected?.id === cerdo.id">
+              <button type="button"
+                      (click)="seleccionar(cerdo.id)"
+                      class="padron-item-main w-full">
+                <div class="padron-item-head">
+                  <span class="padron-item-codigo font-mono text-pp-mono-md font-semibold text-light-on-surface">{{ cerdo.codigo }}</span>
+                  <span class="padron-item-estado font-body text-pp-label-sm text-light-on-surface-variant">{{ cerdo.estado }}</span>
+                </div>
+                <p class="padron-item-meta font-body text-pp-label-md text-light-on-surface-variant">
+                  {{ etiquetaLoteCerdo(cerdo) }} · {{ cerdo.raza }}<ng-container *ngIf="cerdo.sexo && cerdo.sexo !== 'Sin especificar'"> · {{ cerdo.sexo }}</ng-container>
+                </p>
+                <div class="padron-item-metrics">
+                  <span class="font-mono text-pp-mono-sm text-light-on-surface-variant tabular-nums">
+                    {{ cerdo.ultimoPeso != null ? (cerdo.ultimoPeso | number:'1.1-1') + ' kg' : 'Sin peso' }}
+                  </span>
+                </div>
+              </button>
+            </div>
+            <p *ngIf="!cerdosHistoricoFiltrados.length" class="font-body text-pp-body-md text-light-on-surface-variant text-center py-gutter-sm">
+              No hay registros históricos con estos filtros.
+            </p>
           </div>
         </div>
       </aside>

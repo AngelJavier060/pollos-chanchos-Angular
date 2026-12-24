@@ -45,7 +45,9 @@ public class PesoCerdoService {
             .collect(Collectors.toList());
     }
 
+    @Transactional
     public List<Map<String, Object>> listarCerdos() {
+        sincronizarPadronesConStockLotes();
         Set<String> lotesActivos = idsLotesChanchosActivos();
         List<CerdoArete> cerdos = cerdoRepository.findAllByOrderByCodigoAsc();
         Map<Long, List<ControlPesoCerdo>> controlesPorCerdo = cargarControles(cerdos);
@@ -302,6 +304,54 @@ public class PesoCerdoService {
 
     private boolean esLoteChanchosActivo(Lote lote) {
         return esLoteChanchos(lote) && lote.getQuantity() > 0;
+    }
+
+    /**
+     * Alinea el padrón de peso con ventas del lote: si el stock bajó, marca cerdos como Vendido;
+     * si el lote quedó en 0, marca todos (salvo Muerto). No muestra en API lotes cerrados.
+     */
+    public void sincronizarPadronesConStockLotes() {
+        List<Lote> lotes = new ArrayList<>();
+        loteRepository.findAll().forEach(lotes::add);
+        lotes.stream().filter(this::esLoteChanchos).forEach(l -> alinearPadronConStockLote(l.getId()));
+    }
+
+    public void alinearPadronConStockLote(String loteId) {
+        Lote lote = loteRepository.findById(loteId).orElse(null);
+        if (lote == null || !esLoteChanchos(lote)) {
+            return;
+        }
+        List<CerdoArete> delLote = new ArrayList<>(cerdoRepository.findByLoteIdOrderByNumeroEnLoteAsc(loteId));
+        if (delLote.isEmpty()) {
+            return;
+        }
+        int stock = Math.max(lote.getQuantity(), 0);
+        if (stock <= 0) {
+            for (CerdoArete cerdo : delLote) {
+                if (!"Muerto".equalsIgnoreCase(cerdo.getEstado())) {
+                    cerdo.setEstado("Vendido");
+                    cerdoRepository.save(cerdo);
+                }
+            }
+            return;
+        }
+        List<CerdoArete> activos = delLote.stream()
+            .filter(c -> "Activo".equalsIgnoreCase(c.getEstado()))
+            .collect(Collectors.toCollection(ArrayList::new));
+        while (activos.size() > stock) {
+            CerdoArete cerdo = activos.remove(activos.size() - 1);
+            cerdo.setEstado("Vendido");
+            cerdoRepository.save(cerdo);
+        }
+        List<CerdoArete> vendidos = delLote.stream()
+            .filter(c -> "Vendido".equalsIgnoreCase(c.getEstado()))
+            .collect(Collectors.toCollection(ArrayList::new));
+        while (activos.size() < stock && !vendidos.isEmpty()) {
+            CerdoArete cerdo = vendidos.remove(0);
+            cerdo.setEstado("Activo");
+            cerdoRepository.save(cerdo);
+            activos.add(cerdo);
+        }
     }
 
     private Set<String> idsLotesChanchosActivos() {

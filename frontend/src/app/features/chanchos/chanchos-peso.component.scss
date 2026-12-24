@@ -127,6 +127,20 @@
   border-left-color: #5C5D5E;
 }
 
+.peso-page .padron-item--historico {
+  opacity: 0.92;
+  background: #EEEDEA;
+  min-height: 4.75rem;
+}
+
+.peso-page .padron-historico {
+  margin-top: 0.25rem;
+}
+
+:host-context(.dark-mode) .peso-page .padron-item--historico {
+  background: #313130;
+}
+
 .peso-unidad-kg {
   font-weight: 600;
   color: #1B1C1A;

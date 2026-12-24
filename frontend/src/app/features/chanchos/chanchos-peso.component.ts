@@ -2,7 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { mensajeErrorHttp } from '../../core/utils/http-error.util';
 import { CerdoArete, ControlPesoCerdo, LotePesoResumen, PesoCerdoService } from './services/peso-cerdo.service';
 
-type FiltroCerdo = 'Todos' | 'Activo' | 'Alerta' | 'Vendido';
+type FiltroCerdo = 'Todos' | 'Activo' | 'Alerta';
 type FormulaPeso = 'both' | 'girth';
 type UnidadMedida = 'metric' | 'imperial';
 type PasoPeso = 'ficha' | 'calculadora';
@@ -40,10 +40,11 @@ export class ChanchosPesoComponent implements OnInit {
   lotes: LotePesoResumen[] = [];
   cerdos: CerdoArete[] = [];
   selected: CerdoArete | null = null;
-  filtro: FiltroCerdo = 'Todos';
+  filtro: FiltroCerdo = 'Activo';
   loteFiltro = '';
   busquedaPadron = '';
   filtroSexoPadron: '' | 'Macho' | 'Hembra' = '';
+  mostrarHistoricoPadron = false;
   paso: PasoPeso = 'ficha';
   mostrarRegistrarId = false;
   editandoArete = false;
@@ -71,24 +72,32 @@ export class ChanchosPesoComponent implements OnInit {
     this.cargarTodo();
   }
 
+  /** Solo animales de lotes con stock activo (no vendidos/cerrados en inventario). */
+  get cerdosPadronOperativo(): CerdoArete[] {
+    const ids = new Set(this.lotesOperativos.map(l => l.id));
+    return this.cerdos.filter(c => ids.has(c.loteId));
+  }
+
+  /** Padrón en operación: solo activos (peso / identificación vigente). */
+  get cerdosPadronActivos(): CerdoArete[] {
+    return this.cerdosPadronOperativo.filter(c => c.estado === 'Activo');
+  }
+
+  /** Histórico del lote activo: vendidos o muertos tras ventas. */
+  get cerdosHistoricoPadron(): CerdoArete[] {
+    return this.cerdosPadronOperativo.filter(c => c.estado === 'Vendido' || c.estado === 'Muerto');
+  }
+
   get cerdosFiltrados(): CerdoArete[] {
-    return this.cerdos.filter(cerdo => {
-      if (this.loteFiltro && cerdo.loteId !== this.loteFiltro) {
-        return false;
-      }
-      if (this.filtroSexoPadron && cerdo.sexo !== this.filtroSexoPadron) {
-        return false;
-      }
-      if (this.filtro !== 'Todos') {
-        if (this.filtro === 'Alerta' && !cerdo.alerta) {
-          return false;
-        }
-        if (this.filtro !== 'Alerta' && cerdo.estado !== this.filtro) {
-          return false;
-        }
-      }
-      return this.coincideBusquedaPadron(cerdo);
-    });
+    let lista = this.aplicarFiltrosComunesPadron(this.cerdosPadronActivos);
+    if (this.filtro === 'Alerta') {
+      lista = lista.filter(c => c.alerta);
+    }
+    return lista;
+  }
+
+  get cerdosHistoricoFiltrados(): CerdoArete[] {
+    return this.aplicarFiltrosComunesPadron(this.cerdosHistoricoPadron);
   }
 
   get resumenPadronFiltrado(): { machos: number; hembras: number; otros: number } {
@@ -113,12 +122,33 @@ export class ChanchosPesoComponent implements OnInit {
     this.busquedaPadron = '';
     this.filtroSexoPadron = '';
     this.loteFiltro = '';
-    this.filtro = 'Todos';
+    this.filtro = 'Activo';
+    this.mostrarHistoricoPadron = false;
     this.ajustarSeleccionTrasFiltro();
   }
 
+  toggleHistoricoPadron(): void {
+    this.mostrarHistoricoPadron = !this.mostrarHistoricoPadron;
+  }
+
+  private aplicarFiltrosComunesPadron(lista: CerdoArete[]): CerdoArete[] {
+    return lista.filter(cerdo => {
+      if (this.loteFiltro && cerdo.loteId !== this.loteFiltro) {
+        return false;
+      }
+      if (this.filtroSexoPadron && cerdo.sexo !== this.filtroSexoPadron) {
+        return false;
+      }
+      return this.coincideBusquedaPadron(cerdo);
+    });
+  }
+
   private ajustarSeleccionTrasFiltro(): void {
-    if (this.selected && this.cerdosFiltrados.some(c => c.id === this.selected?.id)) {
+    if (
+      this.selected &&
+      (this.cerdosFiltrados.some(c => c.id === this.selected?.id) ||
+        this.cerdosHistoricoFiltrados.some(c => c.id === this.selected?.id))
+    ) {
       return;
     }
     const primero = this.cerdosFiltrados[0];
@@ -565,7 +595,7 @@ export class ChanchosPesoComponent implements OnInit {
 
   cuposSexoLote(loteId: string, excluirCerdoId?: number) {
     const lote = this.lotePorId(loteId);
-    const enLote = this.cerdos.filter(c => c.loteId === loteId);
+    const enLote = this.cerdosPadronOperativo.filter(c => c.loteId === loteId);
     let machos = enLote.filter(c => c.sexo === 'Macho').length;
     let hembras = enLote.filter(c => c.sexo === 'Hembra').length;
     const total = enLote.length;
