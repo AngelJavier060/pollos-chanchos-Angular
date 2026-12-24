@@ -117,7 +117,7 @@ public class PesoCerdoService {
     @Transactional
     public Map<String, Object> generarFichasDeLote(String loteId) {
         Lote lote = obtenerLoteChanchos(loteId);
-        if (lote.getQuantity() == null || lote.getQuantity() <= 0) {
+        if (lote.getQuantity() <= 0) {
             throw new IllegalArgumentException("El lote ya está cerrado o vendido. No se pueden crear aretes.");
         }
         int objetivo = cantidadObjetivo(lote);
@@ -306,7 +306,7 @@ public class PesoCerdoService {
     }
 
     private boolean esLoteChanchosActivo(Lote lote) {
-        return esLoteChanchos(lote) && lote.getQuantity() != null && lote.getQuantity() > 0;
+        return esLoteChanchos(lote) && lote.getQuantity() > 0;
     }
 
     private Set<String> idsLotesChanchosActivos() {
