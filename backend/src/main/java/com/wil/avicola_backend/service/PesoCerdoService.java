@@ -336,8 +336,26 @@ public class PesoCerdoService {
     }
 
     private String codigoParaNumero(Lote lote, int numero) {
-        String base = lote.getCodigo() == null || lote.getCodigo().isBlank() ? "CERDO" : lote.getCodigo();
-        return base + "-" + String.format("%02d", numero);
+        return etiquetaLoteCodigo(lote) + "-" + String.format("%02d", numero);
+    }
+
+    /** Etiqueta legible tipo Lote004 (no el código interno 03004). */
+    private String etiquetaLoteCodigo(Lote lote) {
+        String raw = lote.getCodigo() == null ? "" : lote.getCodigo().trim();
+        String digits = raw.replaceAll("\\D", "");
+        if (!digits.isBlank()) {
+            String tail = digits.length() > 3 ? digits.substring(digits.length() - 3) : digits;
+            try {
+                int n = Integer.parseInt(tail);
+                return "Lote" + String.format("%03d", n);
+            } catch (NumberFormatException ignored) {
+                // fallback abajo
+            }
+        }
+        if (lote.getName() != null && !lote.getName().isBlank()) {
+            return lote.getName().trim().replaceAll("\\s+", "");
+        }
+        return "Lote";
     }
 
     private String sexoParaNumero(Lote lote, int numero) {

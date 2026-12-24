@@ -40,7 +40,7 @@
     <section *ngIf="lotesPendientes.length" class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
       <div>
         <h2 class="font-headline text-pp-title-lg text-light-on-surface">Fichas pendientes por lote</h2>
-        <p class="font-body text-pp-body-md text-light-on-surface-variant">Los animales se registran en Lotes. Aquí solo generas los aretes del lote activo para pesarlos.</p>
+        <p class="font-body text-pp-body-md text-light-on-surface-variant">Los animales vienen del lote. Genera fichas automáticas o registra el arete real / nombre de control de cada uno.</p>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
         <article *ngFor="let lote of lotesPendientes" class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-gutter-sm">
@@ -58,17 +58,52 @@
       </div>
     </section>
 
-    <div *ngIf="!cerdos.length" class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg">
-      <p class="font-body text-pp-body-md text-light-on-surface">Todavía no hay aretes. Genera las fichas desde los lotes existentes para empezar el control de peso.</p>
+    <section *ngIf="mostrarRegistrarId" class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-sm border-b border-light-outline-variant pb-gutter-sm">
+        <h2 class="font-headline text-pp-title-lg text-light-on-surface">Registrar identificación</h2>
+        <button type="button" (click)="mostrarRegistrarId = false" class="w-8 h-8 rounded border border-light-outline-variant inline-flex items-center justify-center">
+          <span class="material-symbols-outlined text-pp-title-md">close</span>
+        </button>
+      </div>
+      <p class="font-body text-pp-body-md text-light-on-surface-variant">Use el arete físico (ej. 254877) o un nombre de control si no hay arete. No duplica el registro del lote.</p>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md items-end">
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-body text-pp-label-md text-light-on-surface">Lote</span>
+          <select [(ngModel)]="nuevaIdentificacion.loteId" class="rounded bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-pp-body-md">
+            <option *ngFor="let lote of lotesOperativos" [value]="lote.id">{{ formatLoteEtiqueta(lote) }}</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-gutter-xs sm:col-span-2">
+          <span class="font-body text-pp-label-md text-light-on-surface">Arete o identificación</span>
+          <input [(ngModel)]="nuevaIdentificacion.codigo" type="text" placeholder="Ej: 254877, Chancho 3, Sin arete-01" class="rounded bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs font-mono text-pp-mono-md" />
+        </label>
+      </div>
+      <div class="flex justify-end gap-gutter-sm">
+        <button type="button" (click)="mostrarRegistrarId = false" class="px-gutter-md py-gutter-sm rounded border border-light-outline-variant font-body text-pp-label-md">Cancelar</button>
+        <button type="button" [disabled]="saving" (click)="guardarIdentificacion()" class="px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-body text-pp-label-md">Guardar en padrón</button>
+      </div>
+    </section>
+
+    <div *ngIf="!cerdos.length" class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+      <p class="font-body text-pp-body-md text-light-on-surface">Todavía no hay animales en el padrón. Genera fichas del lote o registra una identificación manual.</p>
+      <button type="button" (click)="abrirRegistrarIdentificacion()" class="inline-flex w-fit items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-body text-pp-label-md">
+        <span class="material-symbols-outlined text-pp-title-md" aria-hidden="true">edit</span>
+        Registrar identificación
+      </button>
     </div>
 
     <div *ngIf="cerdos.length" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
       <aside class="lg:col-span-4 xl:col-span-3 flex flex-col gap-gutter-md">
         <div class="rounded bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-md">
-          <div class="flex items-center justify-between gap-gutter-sm">
-            <h2 class="font-headline text-pp-title-lg text-light-on-surface">Padrón de aretes</h2>
+          <div class="flex items-center justify-between gap-gutter-sm flex-wrap">
+            <h2 class="font-headline text-pp-title-lg text-light-on-surface">Padrón de animales</h2>
             <span class="font-mono text-pp-mono-sm px-gutter-sm py-gutter-xs rounded bg-light-surface-container text-light-on-surface">{{ cerdosFiltrados.length }} cerdos</span>
           </div>
+          <button type="button" (click)="abrirRegistrarIdentificacion()"
+                  class="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-low font-body text-pp-label-md text-light-on-surface">
+            <span class="material-symbols-outlined text-pp-title-md text-light-primary" aria-hidden="true">edit</span>
+            Registrar identificación
+          </button>
 
           <select [(ngModel)]="loteFiltro" class="rounded bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs font-body text-pp-body-md">
             <option value="">Todos los lotes</option>
@@ -135,12 +170,27 @@
               </div>
             </div>
           </div>
-          <div class="flex items-center gap-gutter-sm p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant">
-            <span class="material-symbols-outlined text-pp-headline-md text-light-primary" aria-hidden="true">qr_code_2</span>
-            <div>
-              <p class="font-body text-pp-label-sm text-light-on-surface">Arete del animal</p>
-              <p class="font-mono text-pp-mono-md text-light-on-surface">{{ selected.codigo }}</p>
+          <div class="flex flex-col gap-gutter-sm p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant min-w-[min(100%,16rem)]">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-pp-headline-md text-light-primary" aria-hidden="true">qr_code_2</span>
+              <p class="font-body text-pp-label-md text-light-on-surface">Arete / identificación</p>
             </div>
+            <ng-container *ngIf="!editandoArete; else editarAreteTpl">
+              <p class="font-mono text-pp-mono-lg text-light-on-surface break-all">{{ selected.codigo }}</p>
+              <p *ngIf="esCodigoGenerado(selected.codigo)" class="font-body text-pp-label-sm text-amber-700">Código automático del sistema. Cámbielo por el arete real o un nombre de control.</p>
+              <button type="button" (click)="iniciarEdicionArete()" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-primary text-light-on-primary font-body text-pp-label-sm w-fit">
+                <span class="material-symbols-outlined text-pp-title-md" aria-hidden="true">edit</span>
+                Editar identificación
+              </button>
+            </ng-container>
+            <ng-template #editarAreteTpl>
+              <input [(ngModel)]="areteEdit" type="text" class="w-full rounded bg-light-surface-container-lowest border border-light-outline-variant px-gutter-sm py-gutter-xs font-mono text-pp-mono-md" placeholder="Arete o nombre de control" />
+              <p class="font-body text-pp-label-sm text-light-on-surface-variant">Sin arete físico: use Chancho 1, Control-A, etc.</p>
+              <div class="flex flex-wrap gap-gutter-xs">
+                <button type="button" [disabled]="saving" (click)="guardarArete()" class="px-gutter-sm py-gutter-xs rounded bg-light-primary text-light-on-primary font-body text-pp-label-sm">Guardar</button>
+                <button type="button" (click)="cancelarEdicionArete()" class="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant font-body text-pp-label-sm">Cancelar</button>
+              </div>
+            </ng-template>
           </div>
         </article>
 

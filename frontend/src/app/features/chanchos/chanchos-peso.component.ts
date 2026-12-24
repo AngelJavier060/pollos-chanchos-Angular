@@ -42,6 +42,14 @@ export class ChanchosPesoComponent implements OnInit {
   filtro: FiltroCerdo = 'Todos';
   loteFiltro = '';
   paso: PasoPeso = 'ficha';
+  mostrarRegistrarId = false;
+  editandoArete = false;
+  areteEdit = '';
+  nuevaIdentificacion = {
+    loteId: '',
+    codigo: '',
+    sexo: 'Sin especificar' as string
+  };
 
   ptCm = 100;
   lcCm = 105;
@@ -277,6 +285,7 @@ export class ChanchosPesoComponent implements OnInit {
   }
 
   seleccionar(id: number): void {
+    this.editandoArete = false;
     this.pesoCerdoService.getCerdo(id).subscribe({
       next: (cerdo) => {
         this.selected = cerdo;
@@ -434,6 +443,97 @@ export class ChanchosPesoComponent implements OnInit {
       },
       error: (err) => this.fallar(err, 'No se pudo actualizar el estado.')
     });
+  }
+
+  abrirRegistrarIdentificacion(): void {
+    const operativos = this.lotesOperativos;
+    this.nuevaIdentificacion = {
+      loteId: this.loteFiltro || operativos[0]?.id || '',
+      codigo: '',
+      sexo: 'Sin especificar'
+    };
+    this.mostrarRegistrarId = true;
+    this.error = '';
+  }
+
+  guardarIdentificacion(): void {
+    const codigo = (this.nuevaIdentificacion.codigo || '').trim();
+    if (!this.nuevaIdentificacion.loteId) {
+      this.error = 'Seleccione un lote.';
+      return;
+    }
+    if (!codigo) {
+      this.error = 'Escriba el arete o nombre de control del animal.';
+      return;
+    }
+    this.saving = true;
+    this.error = '';
+    this.pesoCerdoService.crearCerdo({
+      loteId: this.nuevaIdentificacion.loteId,
+      codigo,
+      sexo: this.nuevaIdentificacion.sexo,
+      estado: 'Activo',
+      pesoMetaKg: 100
+    }).subscribe({
+      next: (cerdo) => {
+        this.saving = false;
+        this.mostrarRegistrarId = false;
+        this.nuevaIdentificacion.codigo = '';
+        this.mensaje = `Animal ${cerdo.codigo} registrado en el padrón.`;
+        this.cargarTodo(true);
+        this.seleccionar(cerdo.id);
+      },
+      error: (err) => this.fallar(err, 'No se pudo registrar la identificación.')
+    });
+  }
+
+  iniciarEdicionArete(): void {
+    if (!this.selected) {
+      return;
+    }
+    this.areteEdit = this.selected.codigo;
+    this.editandoArete = true;
+    this.error = '';
+  }
+
+  cancelarEdicionArete(): void {
+    this.editandoArete = false;
+    this.areteEdit = '';
+  }
+
+  guardarArete(): void {
+    if (!this.selected) {
+      return;
+    }
+    const codigo = (this.areteEdit || '').trim();
+    if (!codigo) {
+      this.error = 'Escriba el arete o identificación del animal.';
+      return;
+    }
+    if (codigo === this.selected.codigo) {
+      this.editandoArete = false;
+      return;
+    }
+    this.saving = true;
+    this.error = '';
+    this.pesoCerdoService.actualizarCerdo(this.selected.id, { codigo }).subscribe({
+      next: (cerdo) => {
+        this.selected = cerdo;
+        this.editandoArete = false;
+        this.saving = false;
+        this.mensaje = `Identificación actualizada a ${cerdo.codigo}.`;
+        this.refrescarLista();
+      },
+      error: (err) => this.fallar(err, 'No se pudo guardar el arete. Verifique que no esté repetido.')
+    });
+  }
+
+  esCodigoGenerado(codigo?: string | null): boolean {
+    const value = (codigo || '').trim();
+    if (!value) {
+      return false;
+    }
+    return /^Lote\d{3}-\d{2}$/i.test(value) || /^\d{5}-\d{2}$/.test(value);
   }
 
   formatLongitud(cm: number): string {
