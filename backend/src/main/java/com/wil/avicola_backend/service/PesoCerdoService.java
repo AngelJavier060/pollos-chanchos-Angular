@@ -67,17 +67,26 @@ public class PesoCerdoService {
         Lote lote = obtenerLoteChanchos(request.getLoteId());
         String codigo = normalizarCodigo(request.getCodigo());
         if (codigo.isBlank()) {
-            codigo = siguienteCodigo(lote);
+            throw new IllegalArgumentException("Indique el arete o la identificación del animal.");
         }
         if (cerdoRepository.existsByCodigo(codigo)) {
             throw new IllegalArgumentException("Ya existe un cerdo con el arete " + codigo + ".");
         }
+        int objetivo = cantidadObjetivo(lote);
+        long enPadron = cerdoRepository.countByLoteId(lote.getId());
+        if (objetivo > 0 && enPadron >= objetivo) {
+            throw new IllegalArgumentException(
+                "El lote ya tiene " + objetivo + " animales en el padrón de peso. Revise identificaciones duplicadas.");
+        }
+
+        String sexo = normalizarSexo(request.getSexo());
+        validarSexoEnLote(lote, sexo, null);
 
         CerdoArete cerdo = CerdoArete.builder()
             .codigo(codigo)
             .loteId(lote.getId())
-            .numeroEnLote((int) cerdoRepository.countByLoteId(lote.getId()) + 1)
-            .sexo(normalizarSexo(request.getSexo()))
+            .numeroEnLote((int) enPadron + 1)
+            .sexo(sexo)
             .estado(normalizarEstado(request.getEstado()))
             .pesoMetaKg(request.getPesoMetaKg() == null || request.getPesoMetaKg() <= 0 ? 100.0 : request.getPesoMetaKg())
             .build();
@@ -100,8 +109,11 @@ public class PesoCerdoService {
             });
             cerdo.setCodigo(codigo);
         }
-        if (request.getSexo() != null) {
-            cerdo.setSexo(normalizarSexo(request.getSexo()));
+        if (request.getSexo() != null && !request.getSexo().isBlank()) {
+            String sexo = normalizarSexo(request.getSexo());
+            Lote lote = obtenerLoteChanchos(cerdo.getLoteId());
+            validarSexoEnLote(lote, sexo, id);
+            cerdo.setSexo(sexo);
         }
         if (request.getEstado() != null) {
             cerdo.setEstado(normalizarEstado(request.getEstado()));
@@ -116,44 +128,9 @@ public class PesoCerdoService {
 
     @Transactional
     public Map<String, Object> generarFichasDeLote(String loteId) {
-        Lote lote = obtenerLoteChanchos(loteId);
-        if (lote.getQuantity() <= 0) {
-            throw new IllegalArgumentException("El lote ya está cerrado o vendido. No se pueden crear aretes.");
-        }
-        int objetivo = cantidadObjetivo(lote);
-        List<CerdoArete> existentes = cerdoRepository.findByLoteIdOrderByNumeroEnLoteAsc(loteId);
-        int creados = 0;
-
-        for (int numero = 1; numero <= objetivo; numero++) {
-            final int numeroActual = numero;
-            boolean yaExiste = existentes.stream().anyMatch(cerdo -> numeroActual == cerdo.getNumeroEnLote());
-            if (yaExiste) {
-                continue;
-            }
-            String codigo = codigoParaNumero(lote, numeroActual);
-            while (cerdoRepository.existsByCodigo(codigo)) {
-                codigo = codigo + "-" + numeroActual;
-            }
-            CerdoArete cerdo = CerdoArete.builder()
-                .codigo(codigo)
-                .loteId(lote.getId())
-                .numeroEnLote(numeroActual)
-                .sexo(sexoParaNumero(lote, numeroActual))
-                .estado(numeroActual <= lote.getQuantity() ? "Activo" : "Vendido")
-                .pesoMetaKg(100.0)
-                .build();
-            cerdoRepository.save(cerdo);
-            creados++;
-        }
-
-        Map<String, Object> result = new HashMap<>();
-        result.put("loteId", lote.getId());
-        result.put("creados", creados);
-        result.put("totalFichas", cerdoRepository.countByLoteId(lote.getId()));
-        result.put("cerdos", listarCerdos().stream()
-            .filter(item -> lote.getId().equals(item.get("loteId")))
-            .collect(Collectors.toList()));
-        return result;
+        obtenerLoteChanchos(loteId);
+        throw new IllegalArgumentException(
+            "Ya no se generan códigos automáticos. Use «Registrar identificación» con el arete o código interno de cada animal.");
     }
 
     @Transactional
@@ -222,6 +199,8 @@ public class PesoCerdoService {
         dto.put("raza", lote.getRace() != null ? lote.getRace().getName() : "Sin raza");
         dto.put("fichasCreadas", cerdoRepository.countByLoteId(lote.getId()));
         dto.put("fichasObjetivo", cantidadObjetivo(lote));
+        dto.put("padronMachos", contarSexoEnLote(lote.getId(), "Macho", null));
+        dto.put("padronHembras", contarSexoEnLote(lote.getId(), "Hembra", null));
         return dto;
     }
 
@@ -325,51 +304,6 @@ public class PesoCerdoService {
         return Math.max(lote.getQuantity(), 0);
     }
 
-    private String siguienteCodigo(Lote lote) {
-        int siguiente = (int) cerdoRepository.countByLoteId(lote.getId()) + 1;
-        String codigo = codigoParaNumero(lote, siguiente);
-        while (cerdoRepository.existsByCodigo(codigo)) {
-            siguiente++;
-            codigo = codigoParaNumero(lote, siguiente);
-        }
-        return codigo;
-    }
-
-    private String codigoParaNumero(Lote lote, int numero) {
-        return etiquetaLoteCodigo(lote) + "-" + String.format("%02d", numero);
-    }
-
-    /** Etiqueta legible tipo Lote004 (no el código interno 03004). */
-    private String etiquetaLoteCodigo(Lote lote) {
-        String raw = lote.getCodigo() == null ? "" : lote.getCodigo().trim();
-        String digits = raw.replaceAll("\\D", "");
-        if (!digits.isBlank()) {
-            String tail = digits.length() > 3 ? digits.substring(digits.length() - 3) : digits;
-            try {
-                int n = Integer.parseInt(tail);
-                return "Lote" + String.format("%03d", n);
-            } catch (NumberFormatException ignored) {
-                // fallback abajo
-            }
-        }
-        if (lote.getName() != null && !lote.getName().isBlank()) {
-            return lote.getName().trim().replaceAll("\\s+", "");
-        }
-        return "Lote";
-    }
-
-    private String sexoParaNumero(Lote lote, int numero) {
-        int machos = lote.getMaleCount() == null ? 0 : lote.getMaleCount();
-        if (machos > 0 && numero <= machos) {
-            return "Macho";
-        }
-        int hembras = lote.getFemaleCount() == null ? 0 : lote.getFemaleCount();
-        if (hembras > 0 && numero <= machos + hembras) {
-            return "Hembra";
-        }
-        return "Sin especificar";
-    }
-
     private String formatBirthdate(Lote lote) {
         if (lote.getBirthdate() == null) {
             return null;
@@ -384,11 +318,48 @@ public class PesoCerdoService {
         return codigo == null ? "" : codigo.trim().toUpperCase();
     }
 
+    private long contarSexoEnLote(String loteId, String sexo, Long excluirCerdoId) {
+        return cerdoRepository.findByLoteIdOrderByNumeroEnLoteAsc(loteId).stream()
+            .filter(c -> sexo.equalsIgnoreCase(c.getSexo()))
+            .filter(c -> excluirCerdoId == null || !excluirCerdoId.equals(c.getId()))
+            .count();
+    }
+
+    private void validarSexoEnLote(Lote lote, String sexo, Long excluirCerdoId) {
+        int cupoMachos = lote.getMaleCount() == null ? 0 : lote.getMaleCount();
+        int cupoHembras = lote.getFemaleCount() == null ? 0 : lote.getFemaleCount();
+        boolean loteConSexo = cupoMachos + cupoHembras > 0;
+
+        if (loteConSexo && "Sin especificar".equalsIgnoreCase(sexo)) {
+            throw new IllegalArgumentException("Seleccione Macho o Hembra según el inventario del lote.");
+        }
+        if ("Macho".equalsIgnoreCase(sexo)) {
+            long ya = contarSexoEnLote(lote.getId(), "Macho", excluirCerdoId);
+            if (cupoMachos > 0 && ya >= cupoMachos) {
+                throw new IllegalArgumentException(
+                    "En el padrón ya hay " + ya + " machos registrados de " + cupoMachos + " del lote.");
+            }
+        } else if ("Hembra".equalsIgnoreCase(sexo)) {
+            long ya = contarSexoEnLote(lote.getId(), "Hembra", excluirCerdoId);
+            if (cupoHembras > 0 && ya >= cupoHembras) {
+                throw new IllegalArgumentException(
+                    "En el padrón ya hay " + ya + " hembras registradas de " + cupoHembras + " del lote.");
+            }
+        }
+    }
+
     private String normalizarSexo(String sexo) {
         if (sexo == null || sexo.isBlank()) {
             return "Sin especificar";
         }
-        return sexo.trim();
+        String valor = sexo.trim();
+        if (valor.equalsIgnoreCase("Macho")) {
+            return "Macho";
+        }
+        if (valor.equalsIgnoreCase("Hembra")) {
+            return "Hembra";
+        }
+        return "Sin especificar";
     }
 
     private String normalizarEstado(String estado) {

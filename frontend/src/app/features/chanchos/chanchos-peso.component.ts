@@ -46,10 +46,11 @@ export class ChanchosPesoComponent implements OnInit {
   mostrarRegistrarId = false;
   editandoArete = false;
   areteEdit = '';
+  sexoEdit = 'Sin especificar';
   nuevaIdentificacion = {
     loteId: '',
     codigo: '',
-    sexo: 'Sin especificar' as string
+    sexo: '' as string
   };
 
   ptCm = 100;
@@ -87,7 +88,8 @@ export class ChanchosPesoComponent implements OnInit {
     return this.lotes.filter(lote => (lote.quantity ?? 0) > 0);
   }
 
-  get lotesPendientes(): LotePesoResumen[] {
+  /** Lotes con menos identificaciones en padrón que animales del lote (según quantityOriginal). */
+  get lotesSinPadronCompleto(): LotePesoResumen[] {
     return this.lotesOperativos.filter(lote => lote.fichasCreadas < lote.fichasObjetivo);
   }
 
@@ -308,19 +310,6 @@ export class ChanchosPesoComponent implements OnInit {
     }
   }
 
-  generarFichas(lote: LotePesoResumen): void {
-    this.saving = true;
-    this.error = '';
-    this.pesoCerdoService.generarFichas(lote.id).subscribe({
-      next: (result) => {
-        this.mensaje = `Se crearon ${result?.creados || 0} aretes para ${this.formatLoteEtiqueta(lote)}.`;
-        this.saving = false;
-        this.cargarTodo(false);
-      },
-      error: (err) => this.fallar(err, 'No se pudieron generar las fichas del lote.')
-    });
-  }
-
   abrirCalculadora(): void {
     if (!this.selected) {
       return;
@@ -446,15 +435,139 @@ export class ChanchosPesoComponent implements OnInit {
     });
   }
 
-  abrirRegistrarIdentificacion(): void {
+  abrirRegistrarIdentificacion(loteId?: string): void {
     const operativos = this.lotesOperativos;
+    const loteIdElegido = loteId || this.loteFiltro || operativos[0]?.id || '';
     this.nuevaIdentificacion = {
-      loteId: this.loteFiltro || operativos[0]?.id || '',
+      loteId: loteIdElegido,
       codigo: '',
-      sexo: 'Sin especificar'
+      sexo: this.sexoSugeridoParaLote(loteIdElegido)
     };
     this.mostrarRegistrarId = true;
     this.error = '';
+  }
+
+  onLoteRegistroChange(): void {
+    this.nuevaIdentificacion.sexo = this.sexoSugeridoParaLote(this.nuevaIdentificacion.loteId);
+    this.error = '';
+  }
+
+  get resumenLoteRegistroActivo() {
+    return this.cuposSexoLote(this.nuevaIdentificacion.loteId || '');
+  }
+
+  get cuposEdicionActivo() {
+    if (!this.selected) {
+      return this.cuposSexoLote('');
+    }
+    return this.cuposSexoLote(this.selected.loteId, this.selected.id);
+  }
+
+  get puedeRegistrarIdentificacion(): boolean {
+    const loteId = this.nuevaIdentificacion.loteId;
+    if (!loteId || this.saving) {
+      return false;
+    }
+    const c = this.cuposSexoLote(loteId);
+    if (c.objetivo > 0 && c.total >= c.objetivo) {
+      return false;
+    }
+    if (!this.loteRequiereSexo(loteId)) {
+      return true;
+    }
+    const sexo = this.nuevaIdentificacion.sexo;
+    if (sexo === 'Macho') {
+      return c.disponiblesMachos > 0;
+    }
+    if (sexo === 'Hembra') {
+      return c.disponiblesHembras > 0;
+    }
+    return c.disponiblesMachos > 0 || c.disponiblesHembras > 0;
+  }
+
+  lotePorId(loteId: string): LotePesoResumen | undefined {
+    return this.lotes.find(l => l.id === loteId);
+  }
+
+  resumenPadronLote(loteId: string) {
+    return this.cuposSexoLote(loteId);
+  }
+
+  cuposSexoLote(loteId: string, excluirCerdoId?: number) {
+    const lote = this.lotePorId(loteId);
+    const enLote = this.cerdos.filter(c => c.loteId === loteId);
+    let machos = enLote.filter(c => c.sexo === 'Macho').length;
+    let hembras = enLote.filter(c => c.sexo === 'Hembra').length;
+    const total = enLote.length;
+    const cupoMachos = lote?.maleCount ?? 0;
+    const cupoHembras = lote?.femaleCount ?? 0;
+    const objetivo = lote?.fichasObjetivo ?? 0;
+
+    if (excluirCerdoId != null) {
+      const actual = enLote.find(c => c.id === excluirCerdoId);
+      if (actual?.sexo === 'Macho') {
+        machos = Math.max(0, machos - 1);
+      }
+      if (actual?.sexo === 'Hembra') {
+        hembras = Math.max(0, hembras - 1);
+      }
+    }
+
+    const disponiblesMachos = cupoMachos > 0 ? Math.max(0, cupoMachos - machos) : 0;
+    const disponiblesHembras = cupoHembras > 0 ? Math.max(0, cupoHembras - hembras) : 0;
+    const disponiblesTotal =
+      objetivo > 0 ? Math.max(0, objetivo - total + (excluirCerdoId != null ? 1 : 0)) : 0;
+
+    return {
+      lote,
+      total,
+      machos,
+      hembras,
+      cupoMachos,
+      cupoHembras,
+      objetivo,
+      disponiblesMachos,
+      disponiblesHembras,
+      disponiblesTotal
+    };
+  }
+
+  private sexoSugeridoParaLote(loteId: string): string {
+    const r = this.cuposSexoLote(loteId);
+    if (r.disponiblesMachos > 0) {
+      return 'Macho';
+    }
+    if (r.disponiblesHembras > 0) {
+      return 'Hembra';
+    }
+    if (!this.loteRequiereSexo(loteId)) {
+      return 'Sin especificar';
+    }
+    return '';
+  }
+
+  loteRequiereSexo(loteId: string): boolean {
+    const r = this.cuposSexoLote(loteId);
+    return r.cupoMachos + r.cupoHembras > 0;
+  }
+
+  loteSinCuposSexo(loteId: string): boolean {
+    if (!this.loteRequiereSexo(loteId)) {
+      return false;
+    }
+    const r = this.cuposSexoLote(loteId);
+    return r.disponiblesMachos <= 0 && r.disponiblesHembras <= 0;
+  }
+
+  onSexoRegistroChange(): void {
+    const loteId = this.nuevaIdentificacion.loteId;
+    const c = this.cuposSexoLote(loteId);
+    const sexo = this.nuevaIdentificacion.sexo;
+    if (sexo === 'Macho' && c.disponiblesMachos <= 0) {
+      this.nuevaIdentificacion.sexo = c.disponiblesHembras > 0 ? 'Hembra' : '';
+    } else if (sexo === 'Hembra' && c.disponiblesHembras <= 0) {
+      this.nuevaIdentificacion.sexo = c.disponiblesMachos > 0 ? 'Macho' : '';
+    }
   }
 
   guardarIdentificacion(): void {
@@ -467,12 +580,35 @@ export class ChanchosPesoComponent implements OnInit {
       this.error = 'Escriba el arete o nombre de control del animal.';
       return;
     }
+    const loteId = this.nuevaIdentificacion.loteId;
+    const cupos = this.cuposSexoLote(loteId);
+    if (cupos.objetivo > 0 && cupos.total >= cupos.objetivo) {
+      this.error = 'Este lote ya tiene todos los animales registrados en el padrón de peso.';
+      return;
+    }
+    const sexo = (this.nuevaIdentificacion.sexo || '').trim();
+    if (this.loteRequiereSexo(loteId) && sexo !== 'Macho' && sexo !== 'Hembra') {
+      this.error = 'Seleccione si el animal es Macho o Hembra.';
+      return;
+    }
+    if (sexo === 'Macho' && cupos.cupoMachos > 0 && cupos.disponiblesMachos <= 0) {
+      this.error = 'No quedan machos por registrar en este lote.';
+      return;
+    }
+    if (sexo === 'Hembra' && cupos.cupoHembras > 0 && cupos.disponiblesHembras <= 0) {
+      this.error = 'No quedan hembras por registrar en este lote.';
+      return;
+    }
+    if (this.loteRequiereSexo(loteId) && this.loteSinCuposSexo(loteId)) {
+      this.error = 'No hay cupo de machos ni hembras disponible en este lote.';
+      return;
+    }
     this.saving = true;
     this.error = '';
     this.pesoCerdoService.crearCerdo({
       loteId: this.nuevaIdentificacion.loteId,
       codigo,
-      sexo: this.nuevaIdentificacion.sexo,
+      sexo: sexo || 'Sin especificar',
       estado: 'Activo',
       pesoMetaKg: 100
     }).subscribe({
@@ -493,6 +629,7 @@ export class ChanchosPesoComponent implements OnInit {
       return;
     }
     this.areteEdit = this.selected.codigo;
+    this.sexoEdit = this.selected.sexo || 'Sin especificar';
     this.editandoArete = true;
     this.error = '';
   }
@@ -500,6 +637,7 @@ export class ChanchosPesoComponent implements OnInit {
   cancelarEdicionArete(): void {
     this.editandoArete = false;
     this.areteEdit = '';
+    this.sexoEdit = 'Sin especificar';
   }
 
   guardarArete(): void {
@@ -511,13 +649,31 @@ export class ChanchosPesoComponent implements OnInit {
       this.error = 'Escriba el arete o identificación del animal.';
       return;
     }
-    if (codigo === this.selected.codigo) {
+    const sexo = (this.sexoEdit || '').trim() || 'Sin especificar';
+    const cupos = this.cuposEdicionActivo;
+    if (
+      this.loteRequiereSexo(this.selected.loteId) &&
+      sexo !== 'Macho' &&
+      sexo !== 'Hembra'
+    ) {
+      this.error = 'Seleccione si el animal es Macho o Hembra.';
+      return;
+    }
+    if (sexo === 'Macho' && cupos.cupoMachos > 0 && cupos.disponiblesMachos <= 0 && sexo !== this.selected.sexo) {
+      this.error = 'No quedan machos por registrar en este lote.';
+      return;
+    }
+    if (sexo === 'Hembra' && cupos.cupoHembras > 0 && cupos.disponiblesHembras <= 0 && sexo !== this.selected.sexo) {
+      this.error = 'No quedan hembras por registrar en este lote.';
+      return;
+    }
+    if (codigo === this.selected.codigo && sexo === this.selected.sexo) {
       this.editandoArete = false;
       return;
     }
     this.saving = true;
     this.error = '';
-    this.pesoCerdoService.actualizarCerdo(this.selected.id, { codigo }).subscribe({
+    this.pesoCerdoService.actualizarCerdo(this.selected.id, { codigo, sexo }).subscribe({
       next: (cerdo) => {
         this.selected = cerdo;
         this.editandoArete = false;
@@ -534,7 +690,25 @@ export class ChanchosPesoComponent implements OnInit {
     if (!value) {
       return false;
     }
-    return /^Lote\d{3}-\d{2}$/i.test(value) || /^\d{5}-\d{2}$/.test(value);
+    return (
+      /^Lote\d{3}-\d{2}$/i.test(value) ||
+      /^\d{4,5}-\d{2}$/.test(value) ||
+      /^0\d{4}-\d{2}$/.test(value)
+    );
+  }
+
+  lineaDatosAnimal(cerdo: CerdoArete | null | undefined): string {
+    if (!cerdo) {
+      return '';
+    }
+    const partes = [cerdo.raza];
+    if (cerdo.sexo && cerdo.sexo !== 'Sin especificar') {
+      partes.push(cerdo.sexo);
+    }
+    if (cerdo.birthdate) {
+      partes.push(`Nac./Compra: ${cerdo.birthdate}`);
+    }
+    return partes.join(' · ');
   }
 
   formatLongitud(cm: number): string {

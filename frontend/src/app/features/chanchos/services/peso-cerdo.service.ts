@@ -16,6 +16,8 @@ export interface LotePesoResumen {
   raza: string;
   fichasCreadas: number;
   fichasObjetivo: number;
+  padronMachos?: number;
+  padronHembras?: number;
 }
 
 export interface ControlPesoCerdo {
@@ -76,10 +78,6 @@ export class PesoCerdoService {
 
   actualizarCerdo(id: number, payload: Partial<CerdoArete>): Observable<CerdoArete> {
     return this.http.put<any>(`${this.apiUrl}/${id}`, payload).pipe(map(res => res?.data));
-  }
-
-  generarFichas(loteId: string): Observable<any> {
-    return this.http.post<any>(`${this.apiUrl}/generar-lote/${loteId}`, {}).pipe(map(res => res?.data));
   }
 
   agregarControl(id: number, payload: { fecha: string; perimetroCm: number; largoCm: number; observaciones?: string; factor?: number; formula?: string }): Observable<CerdoArete> {
