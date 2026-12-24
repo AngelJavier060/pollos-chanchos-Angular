@@ -878,7 +878,11 @@ export class ChanchosPesoComponent implements OnInit {
     }
     this.saving = true;
     this.error = '';
-    this.pesoCerdoService.actualizarCerdo(this.selected.id, { codigo, sexo }).subscribe({
+    const payload: { codigo: string; sexo?: string } = { codigo };
+    if (sexo !== this.selected.sexo) {
+      payload.sexo = sexo;
+    }
+    this.pesoCerdoService.actualizarCerdo(this.selected.id, payload).subscribe({
       next: (cerdo) => {
         this.selected = cerdo;
         this.editandoArete = false;

@@ -124,8 +124,12 @@ public class PesoCerdoService {
         }
         if (request.getSexo() != null && !request.getSexo().isBlank()) {
             String sexo = normalizarSexo(request.getSexo());
-            Lote lote = obtenerLoteChanchos(cerdo.getLoteId());
-            validarSexoEnLote(lote, sexo, id);
+            String sexoAnterior = normalizarSexo(cerdo.getSexo());
+            // Cambiar arete/código u otros datos sin cambiar sexo no debe bloquearse por cupos llenos.
+            if (!sexo.equalsIgnoreCase(sexoAnterior)) {
+                Lote lote = obtenerLoteChanchos(cerdo.getLoteId());
+                validarSexoEnLote(lote, sexo, id);
+            }
             cerdo.setSexo(sexo);
         }
         if (request.getEstado() != null) {
@@ -506,6 +510,7 @@ public class PesoCerdoService {
 
     private long contarSexoEnLote(String loteId, String sexo, Long excluirCerdoId) {
         return cerdoRepository.findByLoteIdOrderByNumeroEnLoteAsc(loteId).stream()
+            .filter(c -> !"Vendido".equalsIgnoreCase(c.getEstado()) && !"Muerto".equalsIgnoreCase(c.getEstado()))
             .filter(c -> sexo.equalsIgnoreCase(c.getSexo()))
             .filter(c -> excluirCerdoId == null || !excluirCerdoId.equals(c.getId()))
             .count();
